@@ -9,25 +9,36 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+
+import de.brodb.chatfrontend.engine.direct.ChatClientFactory;
 
 /**
  * Verifies the three model capabilities the build order depends on, through
  * Spring AI rather than raw HTTP: completion (phase 1), streaming (phase 1) and
  * tool calling (phase 3).
  *
- * <p>Hits the real LiteLLM instance, so it needs {@code LITELLM_API_KEY} and a
- * reachable {@code spark-3182}. When the model or the proxy changes, this is the
- * test that tells you what broke.
+ * <p>Hits the real LiteLLM instance, so it needs a model key and a reachable
+ * {@code spark-3182}. When the model or the proxy changes, this is the test that
+ * tells you what broke.
  */
 @SpringBootTest
+@ActiveProfiles("test")
 class LiteLlmSmokeTest {
 
     @Autowired
-    ChatClient.Builder chatClientBuilder;
+    ChatClientFactory chatClientFactory;
+
+    @Autowired
+    ModelKeyProvider modelKey;
+
+    private ChatClient chatClient() {
+        return chatClientFactory.forCredential(modelKey.require());
+    }
 
     @Test
     void completesAPrompt() {
-        String reply = chatClientBuilder.build()
+        String reply = chatClient()
                 .prompt()
                 .user("Reply with exactly the word: pong")
                 .call()
@@ -38,7 +49,7 @@ class LiteLlmSmokeTest {
 
     @Test
     void streamsMoreThanOneChunk() {
-        var chunks = chatClientBuilder.build()
+        var chunks = chatClient()
                 .prompt()
                 .user("Count from 1 to 5, comma separated.")
                 .stream()
@@ -57,7 +68,7 @@ class LiteLlmSmokeTest {
     void invokesAToolAndUsesTheResult() {
         var tools = new WeatherTools();
 
-        String reply = chatClientBuilder.build()
+        String reply = chatClient()
                 .prompt()
                 .user("What is the current weather in Berlin? Use the available tool.")
                 .tools(tools)

@@ -16,6 +16,7 @@ import de.brodb.chatfrontend.engine.ChatEngine;
 import de.brodb.chatfrontend.engine.ChatEvent;
 import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.engine.ChatTurn;
+import de.brodb.chatfrontend.engine.ModelCredential;
 import de.brodb.chatfrontend.persistence.ConversationEntity;
 import de.brodb.chatfrontend.persistence.ConversationRepository;
 import de.brodb.chatfrontend.persistence.MessageEntity;
@@ -107,7 +108,7 @@ public class ChatService {
      * and returns immediately. The caller gets a turn id to stream from; the
      * turn itself outlives this request.
      */
-    public TurnRegistry.Turn startTurn(UUID conversationId, String userText) {
+    public TurnRegistry.Turn startTurn(UUID conversationId, String userText, ModelCredential credential) {
         var conversation = getConversation(conversationId);
 
         transactionTemplate.executeWithoutResult(status -> {
@@ -125,7 +126,7 @@ public class ChatService {
         var messageId = new AtomicReference<String>();
         var finishReason = new AtomicReference<>("stop");
 
-        var subscription = directEngine.stream(new ChatTurn(turn.id(), conversationId, userText))
+        var subscription = directEngine.stream(new ChatTurn(turn.id(), conversationId, userText, credential))
                 .subscribeOn(Schedulers.fromExecutorService(turnExecutor))
                 .doOnNext(event -> accumulate(event, buffer, messageId, finishReason))
                 // Turn failures into a terminal Failure event rather than an

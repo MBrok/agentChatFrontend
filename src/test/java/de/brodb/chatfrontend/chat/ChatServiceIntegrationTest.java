@@ -12,7 +12,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
+import de.brodb.chatfrontend.ModelKeyProvider;
 import de.brodb.chatfrontend.engine.ChatEvent;
 import de.brodb.chatfrontend.persistence.MessageRole;
 
@@ -22,10 +24,14 @@ import de.brodb.chatfrontend.persistence.MessageRole;
  * assistant message lands before the stream closes.
  */
 @SpringBootTest
+@ActiveProfiles("test")
 class ChatServiceIntegrationTest {
 
     @Autowired
     ChatService chatService;
+
+    @Autowired
+    ModelKeyProvider modelKey;
 
     private UUID conversationId;
 
@@ -41,7 +47,7 @@ class ChatServiceIntegrationTest {
         conversationId = chatService.createConversation(null).getId();
 
         List<ChatEvent> received = new CopyOnWriteArrayList<>();
-        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo");
+        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo", modelKey.require());
         turn.events().subscribe(received::add);
 
         Awaitility.await()
@@ -74,7 +80,7 @@ class ChatServiceIntegrationTest {
         conversationId = chatService.createConversation(null).getId();
         assertThat(chatService.getConversation(conversationId).getTitle()).isNull();
 
-        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo");
+        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo", modelKey.require());
 
         assertThat(chatService.getConversation(conversationId).getTitle())
                 .isEqualTo("Antworte mit genau einem Wort: Hallo");
@@ -86,7 +92,7 @@ class ChatServiceIntegrationTest {
     @Test
     void deletingAConversationMidTurnDoesNotBlowUp() {
         var doomed = chatService.createConversation(null).getId();
-        chatService.startTurn(doomed, "Zaehle langsam von 1 bis 200, je Zahl eine Zeile.");
+        chatService.startTurn(doomed, "Zaehle langsam von 1 bis 200, je Zahl eine Zeile.", modelKey.require());
 
         // Deliberately deleted while the model is still streaming. Without
         // cancelling the turn first this fails on message_conversation_id_fkey

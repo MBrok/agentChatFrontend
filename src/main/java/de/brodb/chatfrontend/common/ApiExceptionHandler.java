@@ -19,6 +19,11 @@ public class ApiExceptionHandler {
         return body(HttpStatus.NOT_FOUND, "not_found", e.getMessage());
     }
 
+    @ExceptionHandler(MissingCredentialException.class)
+    public ResponseEntity<Map<String, Object>> missingCredential(MissingCredentialException e) {
+        return body(HttpStatus.UNAUTHORIZED, "missing_credential", e.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException e) {
         var first = e.getBindingResult().getFieldErrors().stream().findFirst();

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { cancelTurn, startTurn } from '../../api/chat'
+import { ApiError } from '../../api/client'
 import { openTurnStream, type ChatEvent } from '../../api/events'
+import { useModelKey } from '../auth/ModelKeyContext'
 
 export type TurnStatus = 'idle' | 'streaming' | 'error'
 
@@ -20,6 +22,7 @@ export interface Usage {
  */
 export function useTurnStream(conversationId: string | undefined) {
   const queryClient = useQueryClient()
+  const { key: modelKey, clearKey } = useModelKey()
 
   const [streamingText, setStreamingText] = useState('')
   const [status, setStatus] = useState<TurnStatus>('idle')
@@ -88,6 +91,12 @@ export function useTurnStream(conversationId: string | undefined) {
 
   const send = useCallback(
     async (targetConversationId: string, text: string) => {
+      if (!modelKey) {
+        setStatus('error')
+        setError('Kein LiteLLM-Key gesetzt.')
+        return
+      }
+
       setError(null)
       setUsage(null)
       bufferRef.current = ''
@@ -95,7 +104,7 @@ export function useTurnStream(conversationId: string | undefined) {
       setStatus('streaming')
 
       try {
-        const accepted = await startTurn(targetConversationId, text)
+        const accepted = await startTurn(targetConversationId, text, modelKey)
         turnIdRef.current = accepted.turnId
 
         closeRef.current = openTurnStream(accepted.turnId, {
@@ -123,9 +132,14 @@ export function useTurnStream(conversationId: string | undefined) {
       } catch (e) {
         setStatus('error')
         setError(e instanceof Error ? e.message : String(e))
+        // The key was missing or rejected. Drop it so the prompt comes back
+        // rather than leaving the user retrying with a key that cannot work.
+        if (e instanceof ApiError && e.status === 401) {
+          clearKey()
+        }
       }
     },
-    [handleEvent, queryClient, reset],
+    [clearKey, handleEvent, modelKey, queryClient, reset],
   )
 
   const cancel = useCallback(async () => {

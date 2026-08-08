@@ -10,22 +10,21 @@ spring:
     username: ${DB_USER:chat-frontend-test}
     password: ${DB_PASSWORD:chat-frontend-test}
 
+  # Every OpenAI auto-configuration is switched off. They all read the API key
+  # from a property and build their model at startup, and each one fails without
+  # a credential — including the audio, image and moderation models we never use.
+  # Keys arrive per request from the browser, so ChatClientFactory builds the
+  # chat client itself and none of this machinery applies.
+  autoconfigure:
+    exclude:
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiImageAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration
+      - org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration
+
   ai:
-    model:
-      chat: openai
-      # LiteLLM serves bge-m3 and multilingual-e5-large, but nothing uses
-      # embeddings yet; leaving this on would create an unused client.
-      embedding: none
-    openai:
-      # LiteLLM speaks the OpenAI protocol. Spring AI appends /v1/... itself.
-      base-url: ${LITELLM_BASE_URL:http://spark-3182:4000}
-      # No default on purpose: booting without a key should fail loudly here
-      # rather than at the first user turn.
-      api-key: ${LITELLM_API_KEY}
-      chat:
-        options:
-          model: ${LLM_MODEL:gemma-4-31B-it}
-          temperature: 0.7
     chat:
       memory:
         repository:
@@ -52,6 +51,15 @@ spring:
     virtual:
       # Blocking MCP calls ride virtual threads (JEP 491, JDK 24+).
       enabled: true
+
+chatfrontend:
+  model:
+    # Deployment settings only. The API key is supplied by the caller per turn
+    # and is deliberately not configurable here.
+    base-url: ${LITELLM_BASE_URL:http://spark-3182:4000}
+    name: ${LLM_MODEL:gemma-4-31B-it}
+    temperature: 0.7
+    timeout: 5m
 
 server:
   port: 8080

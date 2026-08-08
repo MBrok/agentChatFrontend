@@ -1,0 +1,10 @@
+# Test-only. The application itself has no notion of a configured model key —
+# callers supply one per request. Integration tests still need a real key to
+# reach LiteLLM, so it is read here and nowhere else.
+#
+# Supply it as LITELLM_API_KEY in the environment, or
+#   mvn test -Dchatfrontend.test.model-key=...
+# Without it, the model-facing tests skip rather than fail.
+chatfrontend:
+  test:
+    model-key: ${LITELLM_API_KEY:}

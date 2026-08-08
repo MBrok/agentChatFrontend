@@ -246,6 +246,53 @@ body {
   cursor: default;
 }
 
+/* ---------------------------------------------------------- key prompt --- */
+
+.key-prompt h2 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.key-prompt p {
+  margin: 0 0 0.6rem;
+}
+
+.key-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.key-row input {
+  flex: 1;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.key-row input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.key-row button {
+  padding: 0.45rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.key-row button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .muted {
   color: var(--muted);
 }

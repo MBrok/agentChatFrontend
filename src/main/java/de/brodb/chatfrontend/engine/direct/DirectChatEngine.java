@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.stereotype.Component;
@@ -25,12 +24,12 @@ import reactor.core.publisher.Flux;
 @Component
 public class DirectChatEngine implements ChatEngine {
 
-    private final ChatClient chatClient;
+    private final ChatClientFactory chatClientFactory;
+    private final ChatMemory chatMemory;
 
-    public DirectChatEngine(ChatClient.Builder chatClientBuilder, ChatMemory chatMemory) {
-        this.chatClient = chatClientBuilder
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .build();
+    public DirectChatEngine(ChatClientFactory chatClientFactory, ChatMemory chatMemory) {
+        this.chatClientFactory = chatClientFactory;
+        this.chatMemory = chatMemory;
     }
 
     @Override
@@ -44,11 +43,16 @@ public class DirectChatEngine implements ChatEngine {
         var finishReason = new AtomicReference<>("stop");
         var usage = new AtomicReference<ChatEvent.Usage>();
 
-        Flux<ChatEvent> body = chatClient.prompt()
+        // Resolved per turn: the key belongs to the caller, not to the process.
+        Flux<ChatEvent> body = chatClientFactory.forCredential(turn.credential())
+                .prompt()
                 .user(turn.userText())
-                // Mandatory whenever a memory advisor is attached: omitting it
-                // throws IllegalArgumentException at request time.
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, turn.conversationId().toString()))
+                .advisors(a -> a
+                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        // Mandatory whenever a memory advisor is attached:
+                        // omitting it throws IllegalArgumentException at request
+                        // time.
+                        .param(ChatMemory.CONVERSATION_ID, turn.conversationId().toString()))
                 .stream()
                 // chatResponse(), not content(), so usage and finish reasons
                 // come through alongside the text.

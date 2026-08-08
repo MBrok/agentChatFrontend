@@ -30,18 +30,35 @@ dev database. Every field is overridable by environment variable:
 | `DB_USER` | `chat-frontend-test` |
 | `DB_PASSWORD` | `chat-frontend-test` |
 | `LITELLM_BASE_URL` | `http://spark-3182:4000` |
-| `LITELLM_API_KEY` | **required, no default** |
 | `LLM_MODEL` | `gemma-4-31B-it` |
 
 The default password is a throwaway for the shared test database. Anything real
 belongs in `DB_PASSWORD`, not in the file.
 
-`LITELLM_API_KEY` deliberately has no default: the app fails at startup without it
-rather than at the first user turn. It is already exported in the shell here.
+### The model key is not configured
+
+Users bring their own LiteLLM key. There is **no** `LITELLM_API_KEY` setting: the key
+is typed into the UI, held in React state for the lifetime of the tab, and sent with
+each `POST .../turns` as `X-LiteLLM-Key`. It is never written to disk on either side —
+no localStorage, no database, no config file — and never logged; only a truncated
+SHA-256 fingerprint appears in logs.
+
+This forces a design that Spring AI does not offer out of the box. Its OpenAI
+auto-configuration reads the key from a property and builds the model once at startup,
+so all six OpenAI auto-configurations are excluded and `ChatClientFactory` builds the
+client per key instead, with a small LRU cache.
+
+Only the turn-start endpoint needs the key. The SSE stream attaches to an
+already-running turn and carries no credential — which is just as well, since
+`EventSource` cannot set headers.
 
 All inference goes through the self-hosted LiteLLM proxy, which speaks the OpenAI
 protocol — hence `spring-ai-starter-model-openai` with an overridden `base-url`. There
 is no Anthropic path.
+
+Tests still need a real key: supply it as `LITELLM_API_KEY` in the environment or
+`-Dchatfrontend.test.model-key=…`. Without one, the model-facing tests skip rather
+than fail.
 
 ## Running
 
@@ -88,6 +105,13 @@ DDL.
 
 ## Notes for the next phase
 
+- **`OpenAiChatModel.Builder` needs both clients.** Given only `openAiClient`, it
+  builds the async client itself from fresh `ClientOptions` with no credential and
+  fails — and streaming runs on the async client. Also use `.credential(...)`, not
+  `.apiKey(...)`: the SDK's validation only recognises the former.
+- **Do not make the memory advisor a default advisor.** It demands a conversation id
+  on every request, so any caller without a conversation — a connection probe, for
+  instance — breaks. Attach it per turn.
 - **Re-run `LiteLlmSmokeTest` whenever the proxy or served model changes.** It covers
   completion, multi-chunk streaming and tool calling — the three things the build
   order depends on. Tool calling in particular fails silently on many self-hosted

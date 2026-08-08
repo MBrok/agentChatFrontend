@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { listMessages } from '../../api/chat'
+import { useModelKey } from '../auth/ModelKeyContext'
+import { ModelKeyPrompt } from '../auth/ModelKeyPrompt'
 import { useTurnStream } from './useTurnStream'
 
 export function ChatView() {
@@ -15,6 +17,7 @@ export function ChatView() {
     enabled: Boolean(conversationId),
   })
 
+  const { key: modelKey } = useModelKey()
   const { streamingText, status, error, usage, send, cancel } = useTurnStream(conversationId)
 
   useEffect(() => {
@@ -71,6 +74,11 @@ export function ChatView() {
         <div ref={bottomRef} />
       </div>
 
+      {!modelKey ? (
+        <div className="composer">
+          <ModelKeyPrompt reason={status === 'error' ? error : null} />
+        </div>
+      ) : (
       <form className="composer" onSubmit={submit}>
         <textarea
           value={draft}
@@ -103,6 +111,7 @@ export function ChatView() {
           )}
         </div>
       </form>
+      )}
     </section>
   )
 }

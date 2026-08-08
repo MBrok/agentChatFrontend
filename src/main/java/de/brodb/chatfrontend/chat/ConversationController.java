@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,11 +21,20 @@ import de.brodb.chatfrontend.chat.ChatDtos.CreateTurnRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.MessageView;
 import de.brodb.chatfrontend.chat.ChatDtos.RenameConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.TurnAccepted;
+import de.brodb.chatfrontend.common.MissingCredentialException;
+import de.brodb.chatfrontend.engine.ModelCredential;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/conversations")
 public class ConversationController {
+
+    /**
+     * Callers supply their own model key per turn. Only this endpoint needs it —
+     * the SSE stream merely attaches to a turn that is already running, which is
+     * just as well, since EventSource cannot send custom headers.
+     */
+    public static final String MODEL_KEY_HEADER = "X-LiteLLM-Key";
 
     private final ChatService chatService;
 
@@ -74,8 +84,13 @@ public class ConversationController {
      */
     @PostMapping("/{id}/turns")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public TurnAccepted startTurn(@PathVariable UUID id, @RequestBody @Valid CreateTurnRequest request) {
-        var turn = chatService.startTurn(id, request.text());
+    public TurnAccepted startTurn(@PathVariable UUID id,
+                                  @RequestBody @Valid CreateTurnRequest request,
+                                  @RequestHeader(name = MODEL_KEY_HEADER, required = false) String apiKey) {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new MissingCredentialException();
+        }
+        var turn = chatService.startTurn(id, request.text(), new ModelCredential(apiKey));
         return new TurnAccepted(turn.id(), turn.conversationId());
     }
 }

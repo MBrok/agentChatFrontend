@@ -33,6 +33,13 @@ All inference goes through the self-hosted LiteLLM proxy at `spark-3182:4000`. T
 is no Anthropic path — `model_profile.provider` exists in the schema so one could be
 added later, but nothing reads it yet.
 
+**Users supply their own key.** It is entered in the UI, kept in memory for the
+session, and sent per turn as `X-LiteLLM-Key`; it is never persisted or logged. This
+is a third instance of the constraint in §2 — Spring AI's OpenAI auto-configuration is
+startup-only, just like its MCP client configuration — so the OpenAI
+auto-configurations are excluded and `ChatClientFactory` owns client construction.
+Keep that isolated: no `OpenAIClient` references outside `engine/direct/`.
+
 Verified against the live proxy on 2026-08-08 (`LiteLlmSmokeTest`):
 
 | Model | Chat | Streaming | Tool calling |

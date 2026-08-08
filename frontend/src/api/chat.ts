@@ -38,8 +38,16 @@ export const deleteConversation = (id: string) =>
 export const listMessages = (id: string, signal?: AbortSignal) =>
   apiGet<MessageView[]>(`/conversations/${id}/messages`, signal)
 
-export const startTurn = (conversationId: string, text: string) =>
-  apiSend<TurnAccepted>('POST', `/conversations/${conversationId}/turns`, { text })
+
+/**
+ * The only call that needs the model key. The SSE stream that follows attaches
+ * to an already-running turn and carries no credential — which is just as well,
+ * since EventSource cannot set headers.
+ */
+export const startTurn = (conversationId: string, text: string, modelKey: string) =>
+  apiSend<TurnAccepted>('POST', `/conversations/${conversationId}/turns`, { text }, {
+    'X-LiteLLM-Key': modelKey,
+  })
 
 export const cancelTurn = (turnId: string) =>
   apiSend<void>('POST', `/turns/${turnId}/cancel`)
