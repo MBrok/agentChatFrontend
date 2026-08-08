@@ -109,6 +109,10 @@ DDL.
   builds the async client itself from fresh `ClientOptions` with no credential and
   fails — and streaming runs on the async client. Also use `.credential(...)`, not
   `.apiKey(...)`: the SDK's validation only recognises the former.
+- **`SPRING_AI_CHAT_MEMORY` has no foreign key to `conversation`.** It is Spring AI's
+  table, keyed by a plain string, so nothing cascades. Deleting a conversation must
+  clear it explicitly or the model's context for dead conversations accumulates
+  forever.
 - **Do not make the memory advisor a default advisor.** It demands a conversation id
   on every request, so any caller without a conversation — a connection probe, for
   instance — breaks. Attach it per turn.

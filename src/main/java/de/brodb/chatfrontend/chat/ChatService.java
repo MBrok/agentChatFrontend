@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -37,6 +38,7 @@ public class ChatService {
     private final MessageRepository messages;
     private final TurnRegistry turnRegistry;
     private final ChatEngine directEngine;
+    private final ChatMemory chatMemory;
     private final ExecutorService turnExecutor;
     private final TransactionTemplate transactionTemplate;
 
@@ -44,12 +46,14 @@ public class ChatService {
                        MessageRepository messages,
                        TurnRegistry turnRegistry,
                        ChatEngine directEngine,
+                       ChatMemory chatMemory,
                        ExecutorService turnExecutor,
                        TransactionTemplate transactionTemplate) {
         this.conversations = conversations;
         this.messages = messages;
         this.turnRegistry = turnRegistry;
         this.directEngine = directEngine;
+        this.chatMemory = chatMemory;
         this.turnExecutor = turnExecutor;
         this.transactionTemplate = transactionTemplate;
     }
@@ -99,6 +103,11 @@ public class ChatService {
             messages.deleteByConversationId(id);
             conversations.deleteById(id);
         });
+        // SPRING_AI_CHAT_MEMORY has no foreign key to `conversation` — it is
+        // Spring AI's table, keyed by a plain string. Nothing cascades, so
+        // without this the model's context for a deleted conversation stays
+        // behind forever and the table only ever grows.
+        chatMemory.clear(id.toString());
     }
 
     // -------------------------------------------------------------------- turns

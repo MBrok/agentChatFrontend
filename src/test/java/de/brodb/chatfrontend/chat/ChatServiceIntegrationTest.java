@@ -10,6 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -32,6 +33,9 @@ class ChatServiceIntegrationTest {
 
     @Autowired
     ModelKeyProvider modelKey;
+
+    @Autowired
+    ChatMemory chatMemory;
 
     private UUID conversationId;
 
@@ -87,6 +91,26 @@ class ChatServiceIntegrationTest {
 
         // Leaving the turn running would race the teardown below.
         chatService.cancelTurn(turn.id());
+    }
+
+    @Test
+    void deletingAConversationAlsoClearsItsChatMemory() {
+        conversationId = chatService.createConversation(null).getId();
+        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo",
+                modelKey.require());
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(90))
+                .until(() -> chatService.listMessages(conversationId).size() == 2);
+        assertThat(chatMemory.get(conversationId.toString())).isNotEmpty();
+
+        chatService.deleteConversation(conversationId);
+        conversationId = null;
+
+        // SPRING_AI_CHAT_MEMORY has no foreign key to `conversation`, so nothing
+        // cascades — without an explicit clear the model's context for a deleted
+        // conversation stays behind forever.
+        assertThat(chatMemory.get(turn.conversationId().toString())).isEmpty();
     }
 
     @Test
