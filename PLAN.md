@@ -27,6 +27,12 @@ servers, and two operating modes:
 Single user, no authentication. Schema still carries an `owner` column from day one so
 adding auth later is additive rather than a migration.
 
+Multi-user is **deferred, not dropped** (confirmed 2026-08-08). Until it lands,
+everything is written with `owner = 'local'`: anyone who can reach the app sees every
+conversation, regardless of whose model key was used to produce it. Keep new tables
+and queries owner-scoped so that turning this on stays a change of filter, not a
+rewrite.
+
 ### The model backend
 
 All inference goes through the self-hosted LiteLLM proxy at `spark-3182:4000`. There
