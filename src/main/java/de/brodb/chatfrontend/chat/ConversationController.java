@@ -1,0 +1,81 @@
+package de.brodb.chatfrontend.chat;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import de.brodb.chatfrontend.chat.ChatDtos.ConversationSummary;
+import de.brodb.chatfrontend.chat.ChatDtos.CreateConversationRequest;
+import de.brodb.chatfrontend.chat.ChatDtos.CreateTurnRequest;
+import de.brodb.chatfrontend.chat.ChatDtos.MessageView;
+import de.brodb.chatfrontend.chat.ChatDtos.RenameConversationRequest;
+import de.brodb.chatfrontend.chat.ChatDtos.TurnAccepted;
+import jakarta.validation.Valid;
+
+@RestController
+@RequestMapping("/api/conversations")
+public class ConversationController {
+
+    private final ChatService chatService;
+
+    ConversationController(ChatService chatService) {
+        this.chatService = chatService;
+    }
+
+    @GetMapping
+    public List<ConversationSummary> list() {
+        return chatService.listConversations().stream().map(ConversationSummary::of).toList();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ConversationSummary create(@RequestBody(required = false) @Valid CreateConversationRequest request) {
+        String title = request == null ? null : request.title();
+        return ConversationSummary.of(chatService.createConversation(title));
+    }
+
+    @GetMapping("/{id}")
+    public ConversationSummary get(@PathVariable UUID id) {
+        return ConversationSummary.of(chatService.getConversation(id));
+    }
+
+    @PatchMapping("/{id}")
+    public ConversationSummary rename(@PathVariable UUID id,
+                                      @RequestBody @Valid RenameConversationRequest request) {
+        return ConversationSummary.of(chatService.rename(id, request.title()));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        chatService.deleteConversation(id);
+    }
+
+    @GetMapping("/{id}/messages")
+    public List<MessageView> messages(@PathVariable UUID id) {
+        return chatService.listMessages(id).stream().map(MessageView::of).toList();
+    }
+
+    /**
+     * Starts a turn and returns immediately. The response stream is fetched
+     * separately from {@code /api/turns/{turnId}/stream} — EventSource cannot
+     * issue a POST, and the split is what lets a client re-attach to an
+     * in-flight turn after a reload (PLAN.md §8).
+     */
+    @PostMapping("/{id}/turns")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public TurnAccepted startTurn(@PathVariable UUID id, @RequestBody @Valid CreateTurnRequest request) {
+        var turn = chatService.startTurn(id, request.text());
+        return new TurnAccepted(turn.id(), turn.conversationId());
+    }
+}

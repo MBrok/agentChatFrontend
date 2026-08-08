@@ -1,0 +1,74 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { NavLink, useNavigate, useParams } from 'react-router-dom'
+import { createConversation, deleteConversation, listConversations } from '../../api/chat'
+
+export function ConversationSidebar() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { id: activeId } = useParams()
+
+  const { data: conversations, isPending } = useQuery({
+    queryKey: ['conversations'],
+    queryFn: ({ signal }) => listConversations(signal),
+  })
+
+  const create = useMutation({
+    mutationFn: createConversation,
+    onSuccess: (conversation) => {
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      navigate(`/c/${conversation.id}`)
+    },
+  })
+
+  const remove = useMutation({
+    mutationFn: deleteConversation,
+    onSuccess: (_result, deletedId) => {
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+      if (deletedId === activeId) {
+        navigate('/')
+      }
+    },
+  })
+
+  return (
+    <aside className="sidebar">
+      <button
+        type="button"
+        className="new-chat"
+        onClick={() => create.mutate()}
+        disabled={create.isPending}
+      >
+        + Neue Unterhaltung
+      </button>
+
+      <nav>
+        {isPending && <p className="muted small">Lade…</p>}
+        {conversations?.length === 0 && (
+          <p className="muted small">Noch keine Unterhaltungen.</p>
+        )}
+        <ul>
+          {conversations?.map((conversation) => (
+            <li key={conversation.id}>
+              <NavLink
+                to={`/c/${conversation.id}`}
+                className={({ isActive }) => (isActive ? 'conv active' : 'conv')}
+              >
+                <span className="conv-title">{conversation.title ?? 'Ohne Titel'}</span>
+                <span className="conv-meta">{conversation.mode}</span>
+              </NavLink>
+              <button
+                type="button"
+                className="conv-delete"
+                aria-label="Unterhaltung löschen"
+                title="Unterhaltung löschen"
+                onClick={() => remove.mutate(conversation.id)}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </aside>
+  )
+}

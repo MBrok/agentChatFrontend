@@ -4,9 +4,10 @@ AI chat app with chat history, runtime-configurable MCP servers, and two operati
 modes (direct agent loop / A2A delegation). See [PLAN.md](PLAN.md) for the design and
 the phased build order.
 
-**Status: phase 0 complete** — Boot 4.1 + Postgres + Flyway + Vite SPA, verified in
-both dev and packaged modes, with the LiteLLM model backend wired and smoke-tested
-for completion, streaming and tool calling. Phase 1 (direct chat, no tools) is next.
+**Status: phase 1 complete** — direct chat end to end. A turn streams over SSE from
+LiteLLM, both messages persist, conversation history survives a reload, cancelling
+keeps the partial response, and chat memory carries context across turns. No tools
+yet; the MCP registry is phase 2.
 
 ## Requirements
 
@@ -69,13 +70,17 @@ the backend inner loop.
 
 ```
 src/main/java/de/brodb/chatfrontend/
-  common/          HealthController, SpaWebConfig
+  chat/            ChatService, TurnRegistry, REST + SSE controllers
+  engine/          ChatEvent protocol, ChatEngine
+    direct/        DirectChatEngine
+  persistence/     entities and repositories
+  common/          HealthController, SpaWebConfig, error handling
 src/main/resources/
-  db/migration/    Flyway migrations (V1__baseline.sql)
+  db/migration/    Flyway migrations
   application.yml
 frontend/
-  src/api/         typed REST client
-  src/App.tsx      phase 0 health shell
+  src/api/         typed REST client, EventSource wrapper
+  src/features/    chat/ and history/
 ```
 
 Schema is owned by Flyway; Hibernate runs with `ddl-auto: validate` and never writes
@@ -95,9 +100,13 @@ DDL.
 - **Only one chat model actually works.** `google/gemma-4-12B-it` and
   `qwen-3_6-multimodal` are advertised by LiteLLM but dead at the backend, so the
   model-profile UI must not present the raw `/v1/models` list as if it were usable.
-- **`SPRING_AI_CHAT_MEMORY` DDL** is deliberately not in `V1`. Take it from the
-  shipped Spring AI 2.0 jar rather than from documentation, then set
-  `spring.ai.chat.memory.repository.jdbc.initialize-schema=never`.
+- **Refetch messages on stream close, not on `message_end`.** The assistant row is
+  written in `doFinally`, which runs after the terminal event but before the sink
+  completes. Refetching on `message_end` races the insert and the message vanishes
+  until the next reload.
+- **Spring AI reports `_UNKNOWN` as the finish reason** on the many streaming chunks
+  that carry none. Taking it verbatim overwrites the real reason from the final
+  chunk.
 - **A2A needs a transport artifact.** `a2a-java-sdk-client` alone is not enough;
   pair it with `a2a-java-sdk-client-transport-jsonrpc` (group `org.a2aproject.sdk`,
   version `1.2.0.Final`).

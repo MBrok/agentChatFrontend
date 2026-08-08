@@ -1,0 +1,111 @@
+package de.brodb.chatfrontend.persistence;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import de.brodb.chatfrontend.engine.ChatMode;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "conversation")
+public class ConversationEntity {
+
+    @Id
+    private UUID id;
+
+    @Column(nullable = false)
+    private String owner = "local";
+
+    private String title;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ChatMode mode = ChatMode.DIRECT;
+
+    @Column(name = "model_profile_id")
+    private UUID modelProfileId;
+
+    @Column(name = "a2a_agent_id")
+    private UUID a2aAgentId;
+
+    @Column(name = "a2a_task_id")
+    private String a2aTaskId;
+
+    @Column(name = "a2a_context_id")
+    private String a2aContextId;
+
+    @Column(nullable = false)
+    private boolean archived;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist
+    void onInsert() {
+        if (id == null) {
+            id = UUID.randomUUID();
+        }
+        createdAt = Instant.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getOwner() {
+        return owner;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public ChatMode getMode() {
+        return mode;
+    }
+
+    public void setMode(ChatMode mode) {
+        this.mode = mode;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    public void setArchived(boolean archived) {
+        this.archived = archived;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /** Bumped when a turn completes, so the sidebar can sort by recency. */
+    public void touch() {
+        this.updatedAt = Instant.now();
+    }
+}

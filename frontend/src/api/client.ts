@@ -22,7 +22,38 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
     signal,
   })
   if (!response.ok) {
-    throw new ApiError(response.status, `GET ${path} failed with ${response.status}`)
+    throw new ApiError(response.status, await errorMessage(response, `GET ${path}`))
   }
   return (await response.json()) as T
+}
+
+export async function apiSend<T>(
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined
+      ? { Accept: 'application/json' }
+      : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) {
+    throw new ApiError(response.status, await errorMessage(response, `${method} ${path}`))
+  }
+  // 204 and empty bodies are normal for DELETE and cancel.
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
+}
+
+/** Surfaces the backend's error taxonomy instead of a bare status code. */
+async function errorMessage(response: Response, what: string): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: string }
+    if (body.message) return body.message
+  } catch {
+    // Non-JSON error body; fall through to the generic message.
+  }
+  return `${what} failed with ${response.status}`
 }

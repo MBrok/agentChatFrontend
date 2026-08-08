@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useParams } from 'react-router-dom'
+import { listMessages } from '../../api/chat'
+import { useTurnStream } from './useTurnStream'
+
+export function ChatView() {
+  const { id: conversationId } = useParams()
+  const [draft, setDraft] = useState('')
+  const bottomRef = useRef<HTMLDivElement>(null)
+
+  const { data: messages } = useQuery({
+    queryKey: ['messages', conversationId],
+    queryFn: ({ signal }) => listMessages(conversationId!, signal),
+    enabled: Boolean(conversationId),
+  })
+
+  const { streamingText, status, error, usage, send, cancel } = useTurnStream(conversationId)
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, streamingText])
+
+  if (!conversationId) {
+    return (
+      <section className="chat empty">
+        <p className="muted">Wähle links eine Unterhaltung oder lege eine neue an.</p>
+      </section>
+    )
+  }
+
+  const streaming = status === 'streaming'
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    const text = draft.trim()
+    if (!text || streaming) return
+    setDraft('')
+    void send(conversationId, text)
+  }
+
+  return (
+    <section className="chat">
+      <div className="messages">
+        {messages?.map((message) => (
+          <article key={message.id} className={`msg ${message.role.toLowerCase()}`}>
+            <div className="msg-role">{message.role === 'USER' ? 'Du' : 'Assistent'}</div>
+            <div className="msg-text">{message.text}</div>
+            {message.finishReason === 'cancelled' && (
+              <div className="msg-note">abgebrochen</div>
+            )}
+          </article>
+        ))}
+
+        {streaming && (
+          <article className="msg assistant">
+            <div className="msg-role">Assistent</div>
+            <div className="msg-text">
+              {streamingText}
+              <span className="cursor" aria-hidden="true" />
+            </div>
+          </article>
+        )}
+
+        {error && (
+          <div className="msg-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div ref={bottomRef} />
+      </div>
+
+      <form className="composer" onSubmit={submit}>
+        <textarea
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter sends, Shift+Enter inserts a newline.
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              submit(event)
+            }
+          }}
+          placeholder="Nachricht… (Enter sendet, Shift+Enter für neue Zeile)"
+          rows={3}
+          disabled={streaming}
+        />
+        <div className="composer-actions">
+          {usage && (
+            <span className="muted small">
+              {usage.inputTokens} in / {usage.outputTokens} out
+            </span>
+          )}
+          {streaming ? (
+            <button type="button" onClick={() => void cancel()}>
+              Abbrechen
+            </button>
+          ) : (
+            <button type="submit" disabled={!draft.trim()}>
+              Senden
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
+  )
+}
