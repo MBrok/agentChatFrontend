@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: chatfrontend
+
+  # Defaults point at the shared throwaway dev database. Every field is
+  # overridable by environment variable; real credentials belong in DB_PASSWORD,
+  # never in this file.
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:spark-3182}:${DB_PORT:5432}/${DB_NAME:chat-frontend-test}
+    username: ${DB_USER:chat-frontend-test}
+    password: ${DB_PASSWORD:chat-frontend-test}
+
+  ai:
+    model:
+      chat: openai
+      # LiteLLM serves bge-m3 and multilingual-e5-large, but nothing uses
+      # embeddings yet; leaving this on would create an unused client.
+      embedding: none
+    openai:
+      # LiteLLM speaks the OpenAI protocol. Spring AI appends /v1/... itself.
+      base-url: ${LITELLM_BASE_URL:http://spark-3182:4000}
+      # No default on purpose: booting without a key should fail loudly here
+      # rather than at the first user turn.
+      api-key: ${LITELLM_API_KEY}
+      chat:
+        options:
+          model: ${LLM_MODEL:gemma-4-31B-it}
+          temperature: 0.7
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema. Hibernate only checks that entities match it.
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  mvc:
+    async:
+      # SSE streams must not be timed out by the servlet container.
+      request-timeout: 0
+
+  threads:
+    virtual:
+      # Blocking MCP calls ride virtual threads (JEP 491, JDK 24+).
+      enabled: true
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    de.brodb.chatfrontend: DEBUG

@@ -1,0 +1,17 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+node_modules/
+frontend/dist/
+frontend/node_modules/
+.vite/
+
+.env
+.env.local
+
+.idea/
+*.iml
+*.iws
+*.ipr
+
+.DS_Store
