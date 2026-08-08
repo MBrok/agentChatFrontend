@@ -8,3 +8,7 @@
 chatfrontend:
   test:
     model-key: ${LITELLM_API_KEY:}
+
+# Fixed test key so the encryption round-trip is exercised. Production reads this
+# from the environment and has no default.
+APP_SECRET_KEY: test-only-secret-key-do-not-reuse

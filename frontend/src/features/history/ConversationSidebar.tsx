@@ -69,6 +69,12 @@ export function ConversationSidebar() {
           ))}
         </ul>
       </nav>
+
+      <footer className="sidebar-footer">
+        <NavLink to="/settings/mcp" className="settings-link">
+          MCP-Server
+        </NavLink>
+      </footer>
     </aside>
   )
 }

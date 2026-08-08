@@ -24,6 +24,16 @@ public class ApiExceptionHandler {
         return body(HttpStatus.UNAUTHORIZED, "missing_credential", e.getMessage());
     }
 
+    /**
+     * A missing or mismatched APP_SECRET_KEY is a deployment problem, not a bug.
+     * 503 with the reason, so the UI can say what to do instead of showing a
+     * bare 500.
+     */
+    @ExceptionHandler(SecretKeyUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> secretKey(SecretKeyUnavailableException e) {
+        return body(HttpStatus.SERVICE_UNAVAILABLE, "secret_key_unavailable", e.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException e) {
         var first = e.getBindingResult().getFieldErrors().stream().findFirst();

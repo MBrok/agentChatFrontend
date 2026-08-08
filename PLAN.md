@@ -535,10 +535,12 @@ additive. If you start with the MCP registry, you'll debug two unknowns at once.
 1. **The MCP registry is unsupported territory.** Spring AI's own docs point at static
    configuration. Expect API drift across 2.x minors. Mitigation: one interface, one
    package, no `McpSyncClient` references outside `mcp/`.
-2. **Class names in this document are unverified.** Specifically the streamable-HTTP
-   transport builder and the tool-name prefix generator. Check the 2.0.0 javadoc before
-   writing code against them — the transports relocated in 2.0 and blog posts (mine
-   included) go stale fast.
+2. **Class names in this document were unverified.** Checked against the shipped 2.0.0
+   jars while building phase 2: `HttpClientStreamableHttpTransport`,
+   `toolsChangeConsumer`, `listTools`, `ping` and `closeGracefully` all exist as
+   described. One correction — headers go through `requestBuilder(HttpRequest.Builder)`,
+   not the `customizeRequest(...)` sketched in §4, which does not exist. The tool-name
+   prefix generator is still unverified; check it in phase 3.
 3. **The model backend is a single point of failure.** Two of the three chat models
    LiteLLM advertises are already broken at the backend, and the app has no fallback:
    if `gemma-4-31B-it` goes the same way, every turn fails. Cheap mitigation is a

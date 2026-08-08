@@ -25,6 +25,13 @@ spring:
       - org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration
 
   ai:
+    mcp:
+      client:
+        # Off by design (PLAN.md §2): this auto-configuration builds clients once
+        # at startup from this file and cannot add or remove servers at runtime.
+        # McpConnectionRegistry owns the lifecycle instead. The starter is still
+        # a dependency for its transports and ToolCallback adapters.
+        enabled: false
     chat:
       memory:
         repository:

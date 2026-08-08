@@ -4,10 +4,10 @@ AI chat app with chat history, runtime-configurable MCP servers, and two operati
 modes (direct agent loop / A2A delegation). See [PLAN.md](PLAN.md) for the design and
 the phased build order.
 
-**Status: phase 1 complete** — direct chat end to end. A turn streams over SSE from
-LiteLLM, both messages persist, conversation history survives a reload, cancelling
-keeps the partial response, and chat memory carries context across turns. No tools
-yet; the MCP registry is phase 2.
+**Status: phase 2 complete** — direct chat end to end (SSE streaming, history,
+cancellation, chat memory), plus the MCP connection registry with settings CRUD, a
+test-connection probe and a status board. MCP tools are **not yet wired into the chat
+loop**; that is phase 3.
 
 ## Requirements
 
@@ -31,6 +31,7 @@ dev database. Every field is overridable by environment variable:
 | `DB_PASSWORD` | `chat-frontend-test` |
 | `LITELLM_BASE_URL` | `http://spark-3182:4000` |
 | `LLM_MODEL` | `gemma-4-31B-it` |
+| `APP_SECRET_KEY` | none — required only to store MCP server headers |
 
 The default password is a throwaway for the shared test database. Anything real
 belongs in `DB_PASSWORD`, not in the file.
@@ -59,6 +60,18 @@ is no Anthropic path.
 Tests still need a real key: supply it as `LITELLM_API_KEY` in the environment or
 `-Dchatfrontend.test.model-key=…`. Without one, the model-facing tests skip rather
 than fail.
+
+### MCP server headers
+
+`APP_SECRET_KEY` encrypts MCP server headers at rest. It has no default and the app
+starts without it — the failure comes at the moment a header is actually saved or
+read, as a 503 naming the variable, rather than blocking startup over a secret nobody
+has stored yet. Servers configured without headers need no key at all.
+
+The settings API is write-only for secrets: reads return the header *names* and a
+masked value, never the value itself. Omitting `headers` from an update leaves the
+stored ones untouched, so a client that cannot see the secret cannot erase it by
+submitting the form again.
 
 ## Running
 
@@ -109,6 +122,10 @@ DDL.
   builds the async client itself from fresh `ClientOptions` with no credential and
   fails — and streaming runs on the async client. Also use `.credential(...)`, not
   `.apiKey(...)`: the SDK's validation only recognises the former.
+- **The MCP transport takes headers via `requestBuilder(...)`.** PLAN.md §4 sketches
+  `customizeRequest(b -> ...)`; no such method exists. Pass a prepared
+  `HttpRequest.Builder` instead. The rest of §4's names check out:
+  `HttpClientStreamableHttpTransport`, `toolsChangeConsumer`, `closeGracefully`.
 - **`SPRING_AI_CHAT_MEMORY` has no foreign key to `conversation`.** It is Spring AI's
   table, keyed by a plain string, so nothing cascades. Deleting a conversation must
   clear it explicitly or the model's context for dead conversations accumulates

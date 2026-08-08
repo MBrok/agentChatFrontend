@@ -246,6 +246,267 @@ body {
   cursor: default;
 }
 
+/* ------------------------------------------------------------ settings --- */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar nav {
+  flex: 1;
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.settings-link,
+.secondary-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.settings-link:hover,
+.settings-link.active,
+.secondary-link:hover {
+  color: var(--accent);
+}
+
+.settings {
+  max-width: 52rem;
+  padding: 2rem clamp(1rem, 5vw, 3rem);
+  overflow-y: auto;
+  height: 100vh;
+  box-sizing: border-box;
+}
+
+.settings-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.settings h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.mcp-list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+.mcp-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.mcp-item-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.mcp-url {
+  margin: 0.3rem 0 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+
+.badge.ready {
+  color: #16a34a;
+}
+
+.badge.failed {
+  color: var(--danger);
+}
+
+.badge.connecting {
+  color: #d97706;
+}
+
+.badge.disconnected {
+  color: var(--muted);
+}
+
+.mcp-item-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+
+.tool-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}
+
+.tool-list li {
+  margin-bottom: 0.2rem;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+button.secondary:hover {
+  border-color: var(--accent);
+}
+
+button.secondary.danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.mcp-form {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.mcp-form h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.mcp-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.mcp-form label.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.mcp-form input,
+.mcp-form select {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.mcp-form label.inline input {
+  width: auto;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.headers {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+}
+
+.headers legend {
+  font-size: 0.8rem;
+  padding: 0 0.3rem;
+}
+
+.header-row {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.header-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-row button {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 0 0.6rem;
+}
+
+.mcp-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.mcp-form-actions .spacer {
+  flex: 1;
+}
+
+.mcp-form-actions button[type='submit'] {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.4rem 1rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.probe-result {
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+}
+
+.probe-result.ok {
+  border-color: #16a34a;
+}
+
+.probe-result.failed {
+  border-color: var(--danger);
+}
+
+.probe-result ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.probe-error {
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
 /* ---------------------------------------------------------- key prompt --- */
 
 .key-prompt h2 {
