@@ -88,6 +88,30 @@ public class ConversationEntity {
         this.mode = mode;
     }
 
+    public UUID getA2aAgentId() {
+        return a2aAgentId;
+    }
+
+    public void setA2aAgentId(UUID a2aAgentId) {
+        this.a2aAgentId = a2aAgentId;
+    }
+
+    public String getA2aTaskId() {
+        return a2aTaskId;
+    }
+
+    public void setA2aTaskId(String a2aTaskId) {
+        this.a2aTaskId = a2aTaskId;
+    }
+
+    public String getA2aContextId() {
+        return a2aContextId;
+    }
+
+    public void setA2aContextId(String a2aContextId) {
+        this.a2aContextId = a2aContextId;
+    }
+
     public boolean isArchived() {
         return archived;
     }

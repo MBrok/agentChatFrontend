@@ -46,7 +46,8 @@ public class ChatService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final TurnRegistry turnRegistry;
-    private final ChatEngine directEngine;
+    /** Engines by mode. Two beans implement ChatEngine as of phase 4. */
+    private final Map<ChatMode, ChatEngine> engines;
     private final ChatMemory chatMemory;
     private final ConversationMcpServerRepository conversationServers;
     private final ToolInvocationRepository toolInvocations;
@@ -57,7 +58,7 @@ public class ChatService {
     public ChatService(ConversationRepository conversations,
                        MessageRepository messages,
                        TurnRegistry turnRegistry,
-                       ChatEngine directEngine,
+                       List<ChatEngine> chatEngines,
                        ChatMemory chatMemory,
                        ConversationMcpServerRepository conversationServers,
                        ToolInvocationRepository toolInvocations,
@@ -67,7 +68,8 @@ public class ChatService {
         this.conversations = conversations;
         this.messages = messages;
         this.turnRegistry = turnRegistry;
-        this.directEngine = directEngine;
+        this.engines = chatEngines.stream()
+                .collect(java.util.stream.Collectors.toMap(ChatEngine::mode, e -> e));
         this.chatMemory = chatMemory;
         this.conversationServers = conversationServers;
         this.toolInvocations = toolInvocations;
@@ -117,6 +119,26 @@ public class ChatService {
     public List<ToolInvocationEntity> toolInvocationsFor(List<UUID> messageIds) {
         return messageIds.isEmpty() ? List.of()
                 : toolInvocations.findByMessageIdInOrderByCreatedAtAsc(messageIds);
+    }
+
+    /**
+     * Switches a conversation between direct and A2A mode.
+     *
+     * <p>Changing mode clears the A2A task ids: continuing a remote task after
+     * the conversation has been through the local engine would send the agent a
+     * history it never saw.
+     */
+    @Transactional
+    public ConversationEntity switchMode(UUID id, ChatMode mode, UUID a2aAgentId) {
+        var conversation = getConversation(id);
+        if (conversation.getMode() != mode) {
+            conversation.setA2aTaskId(null);
+            conversation.setA2aContextId(null);
+        }
+        conversation.setMode(mode);
+        conversation.setA2aAgentId(mode == ChatMode.A2A ? a2aAgentId : null);
+        conversation.touch();
+        return conversations.save(conversation);
     }
 
     @Transactional
@@ -175,7 +197,12 @@ public class ChatService {
 
         var serverIds = conversationServers.findServerIds(conversationId);
 
-        var subscription = directEngine.stream(
+        var engine = engines.get(conversation.getMode());
+        if (engine == null) {
+            throw new IllegalStateException("Keine Engine fuer Modus " + conversation.getMode());
+        }
+
+        var subscription = engine.stream(
                         new ChatTurn(turn.id(), conversationId, userText, credential, serverIds))
                 .subscribeOn(Schedulers.fromExecutorService(turnExecutor))
                 .doOnNext(event -> {

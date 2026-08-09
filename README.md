@@ -4,9 +4,15 @@ AI chat app with chat history, runtime-configurable MCP servers, and two operati
 modes (direct agent loop / A2A delegation). See [PLAN.md](PLAN.md) for the design and
 the phased build order.
 
-**Status: phase 3 complete** — direct chat with MCP tools in the loop. Tool calls
-stream as events, render as collapsible cards, and persist alongside the message.
-Servers are selected per conversation. A2A mode is phase 4.
+**Status: phase 4 backend complete** — A2A delegation works end to end on the server
+side: agents are stored with cached cards, a conversation switches between direct and
+A2A mode, and remote events map onto the same `ChatEvent` protocol.
+
+Two pieces of phase 4 are **deliberately not built yet**, and both are visible:
+the A2A user interface (agent settings, mode switch, artifact chips — the API is
+there, the UI is not), and artifact *storage*. Artifact content is surfaced as text
+and announced as an `artifact` event, but with a null `href`: there is nothing to
+download from yet, and a link that 404s would be worse than no link.
 
 ## Requirements
 
@@ -117,6 +123,14 @@ DDL.
 
 ## Notes for the next phase
 
+- **The A2A client needs an explicit transport.** `a2a-java-sdk-client` alone
+  compiles and cannot reach anything; pair it with
+  `a2a-java-sdk-client-transport-jsonrpc` and call
+  `.withTransport(JSONRPCTransport.class, new JSONRPCTransportConfigBuilder())`. The
+  package is `org.a2aproject.sdk`, and card resolution is `A2A.getAgentCard(baseUrl)`
+  — there is no `A2ACardResolver` on the client path.
+- **Two `ChatEngine` beans exist as of phase 4.** Injecting one by type no longer
+  resolves; `ChatService` selects by `ChatMode` from a map.
 - **`OpenAiChatModel.Builder` needs both clients.** Given only `openAiClient`, it
   builds the async client itself from fresh `ClientOptions` with no credential and
   fails — and streaming runs on the async client. Also use `.credential(...)`, not

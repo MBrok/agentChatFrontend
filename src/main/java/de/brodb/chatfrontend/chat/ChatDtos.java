@@ -48,6 +48,8 @@ public final class ChatDtos {
 
     public record McpServerSelection(List<UUID> serverIds) {}
 
+    public record ModeRequest(ChatMode mode, UUID a2aAgentId) {}
+
     public record CreateConversationRequest(@Size(max = 200) String title) {}
 
     public record RenameConversationRequest(@NotBlank @Size(max = 200) String title) {}

@@ -22,6 +22,7 @@ import de.brodb.chatfrontend.chat.ChatDtos.CreateConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.CreateTurnRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.McpServerSelection;
 import de.brodb.chatfrontend.chat.ChatDtos.MessageView;
+import de.brodb.chatfrontend.chat.ChatDtos.ModeRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.ToolInvocationView;
 import de.brodb.chatfrontend.chat.ChatDtos.RenameConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.TurnAccepted;
@@ -93,6 +94,13 @@ public class ConversationController {
                                 .map(ToolInvocationView::of)
                                 .toList()))
                 .toList();
+    }
+
+    /** Switches between the local agent loop and delegation to a remote agent. */
+    @PutMapping("/{id}/mode")
+    public ConversationSummary switchMode(@PathVariable UUID id, @RequestBody ModeRequest request) {
+        return ConversationSummary.of(
+                chatService.switchMode(id, request.mode(), request.a2aAgentId()));
     }
 
     /** Which MCP servers this conversation may draw tools from (PLAN.md §10). */

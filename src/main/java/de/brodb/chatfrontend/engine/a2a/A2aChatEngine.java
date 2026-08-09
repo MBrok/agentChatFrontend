@@ -1,0 +1,188 @@
+package de.brodb.chatfrontend.engine.a2a;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.a2aproject.sdk.A2A;
+import org.a2aproject.sdk.client.Client;
+import org.a2aproject.sdk.client.ClientEvent;
+import org.a2aproject.sdk.client.MessageEvent;
+import org.a2aproject.sdk.client.TaskEvent;
+import org.a2aproject.sdk.client.TaskUpdateEvent;
+import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransport;
+import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransportConfigBuilder;
+import org.a2aproject.sdk.spec.Message;
+import org.a2aproject.sdk.spec.Task;
+import org.a2aproject.sdk.spec.TextPart;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import de.brodb.chatfrontend.agents.A2aAgentService;
+import de.brodb.chatfrontend.engine.ChatEngine;
+import de.brodb.chatfrontend.engine.ChatEvent;
+import de.brodb.chatfrontend.engine.ChatMode;
+import de.brodb.chatfrontend.engine.ChatTurn;
+import de.brodb.chatfrontend.persistence.ConversationRepository;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.FluxSink;
+
+/**
+ * A2A mode: pure delegation (PLAN.md §6).
+ *
+ * <p>No local model call. The turn is forwarded to a remote agent and its
+ * events are mapped onto the same {@link ChatEvent} protocol the direct engine
+ * uses, which is what keeps the frontend from forking into two renderers.
+ */
+@Component
+public class A2aChatEngine implements ChatEngine {
+
+    private static final Logger log = LoggerFactory.getLogger(A2aChatEngine.class);
+
+    private final A2aAgentService agentService;
+    private final ConversationRepository conversations;
+
+    public A2aChatEngine(A2aAgentService agentService, ConversationRepository conversations) {
+        this.agentService = agentService;
+        this.conversations = conversations;
+    }
+
+    @Override
+    public ChatMode mode() {
+        return ChatMode.A2A;
+    }
+
+    @Override
+    public Flux<ChatEvent> stream(ChatTurn turn) {
+        String messageId = UUID.randomUUID().toString();
+
+        return Flux.<ChatEvent>create(emitter -> {
+            emitter.next(new ChatEvent.MessageStart(messageId));
+
+            var conversation = conversations.findById(turn.conversationId()).orElse(null);
+            if (conversation == null || conversation.getA2aAgentId() == null) {
+                emitter.next(new ChatEvent.Failure("a2a_no_agent",
+                        "Für diese Unterhaltung ist kein A2A-Agent ausgewählt."));
+                emitter.complete();
+                return;
+            }
+
+            try {
+                var agent = agentService.get(conversation.getA2aAgentId());
+                var card = agentService.cardFor(agent);
+
+                // Streaming is used automatically when both sides advertise it,
+                // and falls back to a single response otherwise. The UI must
+                // cope with both, which it does by rendering task status when no
+                // token stream arrives.
+                var lastTask = new AtomicReference<Task>();
+
+                var client = Client.builder(card)
+                        // Without a transport the client compiles but cannot
+                        // reach anything.
+                        .withTransport(JSONRPCTransport.class, new JSONRPCTransportConfigBuilder())
+                        .addConsumer((event, ignored) -> map(event, emitter, lastTask))
+                        .streamingErrorHandler(error -> {
+                            log.warn("A2A stream failed for agent {}", agent.getName(), error);
+                            emitter.next(new ChatEvent.Failure("a2a_stream", describe(error)));
+                        })
+                        .build();
+
+                client.sendMessage(A2A.toUserMessage(turn.userText()), List.of(), null, null);
+
+                // Follow-up turns continue the same task instead of starting a
+                // new one; this is what makes A2A conversations feel continuous.
+                var finished = lastTask.get();
+                if (finished != null) {
+                    persistTaskIds(turn.conversationId(), finished);
+                }
+
+                emitter.next(new ChatEvent.MessageEnd(messageId,
+                        finished == null || finished.status() == null ? "stop"
+                                : String.valueOf(finished.status().state())));
+            } catch (Exception e) {
+                log.warn("A2A turn {} failed", turn.turnId(), e);
+                emitter.next(new ChatEvent.Failure("a2a_error", describe(e)));
+            } finally {
+                emitter.complete();
+            }
+        });
+    }
+
+    /** Maps one A2A client event onto the shared protocol. */
+    private void map(ClientEvent event, FluxSink<ChatEvent> emitter,
+                     AtomicReference<Task> lastTask) {
+        switch (event) {
+            case MessageEvent messageEvent -> emitText(messageEvent.getMessage(), emitter);
+            case TaskEvent taskEvent -> {
+                lastTask.set(taskEvent.getTask());
+                emitTask(taskEvent.getTask(), emitter);
+            }
+            case TaskUpdateEvent updateEvent -> {
+                lastTask.set(updateEvent.getTask());
+                emitTask(updateEvent.getTask(), emitter);
+            }
+            default -> log.debug("Ignoring unmapped A2A event {}", event.getClass().getSimpleName());
+        }
+    }
+
+    private void emitTask(Task task, FluxSink<ChatEvent> emitter) {
+        if (task == null) {
+            return;
+        }
+        if (task.status() != null && task.status().state() != null) {
+            emitter.next(new ChatEvent.TaskStatus(task.id(), String.valueOf(task.status().state())));
+        }
+        if (task.artifacts() != null) {
+            for (var artifact : task.artifacts()) {
+                // href stays null: artifact storage is not built yet, and a
+                // link that 404s is worse than no link. The content is still
+                // surfaced as text below, so nothing is lost.
+                emitter.next(new ChatEvent.Artifact(
+                        artifact.artifactId(),
+                        artifact.name() == null ? artifact.artifactId() : artifact.name(),
+                        "text/plain",
+                        null));
+                // Artifact parts often carry the answer itself, so they are also
+                // surfaced as text rather than only as a download chip.
+                artifact.parts().stream()
+                        .filter(TextPart.class::isInstance)
+                        .map(TextPart.class::cast)
+                        .forEach(part -> emitter.next(new ChatEvent.TextDelta(part.text())));
+            }
+        }
+        if (task.status() != null && task.status().message() != null) {
+            emitText(task.status().message(), emitter);
+        }
+    }
+
+    private void emitText(Message message, FluxSink<ChatEvent> emitter) {
+        if (message == null || message.parts() == null) {
+            return;
+        }
+        message.parts().stream()
+                .filter(TextPart.class::isInstance)
+                .map(TextPart.class::cast)
+                .forEach(part -> emitter.next(new ChatEvent.TextDelta(part.text())));
+    }
+
+    private void persistTaskIds(UUID conversationId, Task task) {
+        conversations.findById(conversationId).ifPresent(conversation -> {
+            conversation.setA2aTaskId(task.id());
+            conversation.setA2aContextId(task.contextId());
+            conversations.save(conversation);
+        });
+    }
+
+    private static String describe(Throwable error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String message = root.getMessage();
+        return message == null || message.isBlank()
+                ? root.getClass().getSimpleName()
+                : root.getClass().getSimpleName() + ": " + message;
+    }
+}
