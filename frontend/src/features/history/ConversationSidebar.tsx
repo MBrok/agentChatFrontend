@@ -71,6 +71,9 @@ export function ConversationSidebar() {
       </nav>
 
       <footer className="sidebar-footer">
+        <NavLink to="/settings/models" className="settings-link">
+          Modellprofile
+        </NavLink>
         <NavLink to="/settings/mcp" className="settings-link">
           MCP-Server
         </NavLink>

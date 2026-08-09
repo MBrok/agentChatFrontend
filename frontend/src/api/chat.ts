@@ -6,6 +6,7 @@ export interface ConversationSummary {
   id: string
   title: string | null
   mode: ChatMode
+  modelProfileId: string | null
   updatedAt: string
 }
 
@@ -45,6 +46,9 @@ export const renameConversation = (id: string, title: string) =>
 
 export const deleteConversation = (id: string) =>
   apiSend<void>('DELETE', `/conversations/${id}`)
+
+export const getConversation = (id: string, signal?: AbortSignal) =>
+  apiGet<ConversationSummary>(`/conversations/${id}`, signal)
 
 export const listMessages = (id: string, signal?: AbortSignal) =>
   apiGet<MessageView[]>(`/conversations/${id}/messages`, signal)

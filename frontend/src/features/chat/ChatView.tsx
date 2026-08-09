@@ -5,6 +5,7 @@ import { listMessages } from '../../api/chat'
 import { useModelKey } from '../auth/ModelKeyContext'
 import { ModelKeyPrompt } from '../auth/ModelKeyPrompt'
 import { McpServerChips } from './McpServerChips'
+import { ModelProfilePicker } from './ModelProfilePicker'
 import { ToolCallCard } from './ToolCallCard'
 import { useTurnStream } from './useTurnStream'
 
@@ -100,6 +101,7 @@ export function ChatView() {
         </div>
       ) : (
       <form className="composer" onSubmit={submit}>
+        <ModelProfilePicker conversationId={conversationId} />
         <McpServerChips conversationId={conversationId} />
         <textarea
           value={draft}
