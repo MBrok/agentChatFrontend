@@ -1,6 +1,9 @@
 package de.brodb.chatfrontend.chat;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -19,11 +22,17 @@ import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.engine.ChatTurn;
 import de.brodb.chatfrontend.engine.ModelCredential;
 import de.brodb.chatfrontend.persistence.ConversationEntity;
+import de.brodb.chatfrontend.persistence.ConversationMcpServerRepository;
 import de.brodb.chatfrontend.persistence.ConversationRepository;
 import de.brodb.chatfrontend.persistence.MessageEntity;
 import de.brodb.chatfrontend.persistence.MessageRepository;
 import de.brodb.chatfrontend.persistence.MessageRole;
+import de.brodb.chatfrontend.persistence.ToolInvocationEntity;
+import de.brodb.chatfrontend.persistence.ToolInvocationRepository;
 import reactor.core.publisher.SignalType;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import reactor.core.scheduler.Schedulers;
 
 @Service
@@ -39,6 +48,9 @@ public class ChatService {
     private final TurnRegistry turnRegistry;
     private final ChatEngine directEngine;
     private final ChatMemory chatMemory;
+    private final ConversationMcpServerRepository conversationServers;
+    private final ToolInvocationRepository toolInvocations;
+    private final ObjectMapper objectMapper;
     private final ExecutorService turnExecutor;
     private final TransactionTemplate transactionTemplate;
 
@@ -47,6 +59,9 @@ public class ChatService {
                        TurnRegistry turnRegistry,
                        ChatEngine directEngine,
                        ChatMemory chatMemory,
+                       ConversationMcpServerRepository conversationServers,
+                       ToolInvocationRepository toolInvocations,
+                       ObjectMapper objectMapper,
                        ExecutorService turnExecutor,
                        TransactionTemplate transactionTemplate) {
         this.conversations = conversations;
@@ -54,6 +69,9 @@ public class ChatService {
         this.turnRegistry = turnRegistry;
         this.directEngine = directEngine;
         this.chatMemory = chatMemory;
+        this.conversationServers = conversationServers;
+        this.toolInvocations = toolInvocations;
+        this.objectMapper = objectMapper;
         this.turnExecutor = turnExecutor;
         this.transactionTemplate = transactionTemplate;
     }
@@ -82,6 +100,23 @@ public class ChatService {
     @Transactional(readOnly = true)
     public List<MessageEntity> listMessages(UUID conversationId) {
         return messages.findByConversationIdOrderBySeqAsc(conversationId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> mcpServerIds(UUID conversationId) {
+        return conversationServers.findServerIds(conversationId);
+    }
+
+    @Transactional
+    public void setMcpServerIds(UUID conversationId, List<UUID> serverIds) {
+        getConversation(conversationId);
+        conversationServers.replace(conversationId, serverIds);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ToolInvocationEntity> toolInvocationsFor(List<UUID> messageIds) {
+        return messageIds.isEmpty() ? List.of()
+                : toolInvocations.findByMessageIdInOrderByCreatedAtAsc(messageIds);
     }
 
     @Transactional
@@ -134,10 +169,24 @@ public class ChatService {
         var buffer = new StringBuilder();
         var messageId = new AtomicReference<String>();
         var finishReason = new AtomicReference<>("stop");
+        // Collected as events arrive, then written once the assistant message
+        // exists to hang them off.
+        var invocations = new LinkedHashMap<String, PendingInvocation>();
 
-        var subscription = directEngine.stream(new ChatTurn(turn.id(), conversationId, userText, credential))
+        var serverIds = conversationServers.findServerIds(conversationId);
+
+        var subscription = directEngine.stream(
+                        new ChatTurn(turn.id(), conversationId, userText, credential, serverIds))
                 .subscribeOn(Schedulers.fromExecutorService(turnExecutor))
-                .doOnNext(event -> accumulate(event, buffer, messageId, finishReason))
+                .doOnNext(event -> {
+                    try {
+                        accumulate(event, buffer, messageId, finishReason, invocations);
+                    } catch (RuntimeException e) {
+                        // Bookkeeping must never kill the turn. Losing a tool
+                        // record is bad; losing the user's answer to it is worse.
+                        log.warn("Ignoring bookkeeping failure on turn {}", turn.id(), e);
+                    }
+                })
                 // Turn failures into a terminal Failure event rather than an
                 // error signal, so the client always sees why a turn stopped.
                 .onErrorResume(error -> {
@@ -156,7 +205,8 @@ public class ChatService {
                                 messageId.get() == null ? UUID.randomUUID().toString() : messageId.get(),
                                 "cancelled"));
                     }
-                    persistAssistantMessage(conversationId, buffer.toString(), finishReason.get());
+                    persistAssistantMessage(conversationId, buffer.toString(), finishReason.get(),
+                            invocations.values());
                     turn.complete();
                 })
                 .subscribe(turn::emit,
@@ -175,19 +225,81 @@ public class ChatService {
     private void accumulate(ChatEvent event,
                             StringBuilder buffer,
                             AtomicReference<String> messageId,
-                            AtomicReference<String> finishReason) {
+                            AtomicReference<String> finishReason,
+                            Map<String, PendingInvocation> invocations) {
         switch (event) {
             case ChatEvent.MessageStart start -> messageId.set(start.messageId());
             case ChatEvent.TextDelta delta -> buffer.append(delta.text());
             case ChatEvent.MessageEnd end -> finishReason.set(end.finishReason());
+            case ChatEvent.ToolCall call -> invocations.put(call.id(),
+                    new PendingInvocation(call.server(), call.tool(), asObject(call.args())));
+            case ChatEvent.ToolResult result -> {
+                var pending = invocations.get(result.id());
+                if (pending != null) {
+                    pending.complete(asObject(result.result()), result.ok(), result.millis());
+                }
+            }
             default -> {
-                // Nothing else contributes to the persisted message in phase 1.
+                // Usage and A2A events do not contribute to the persisted message.
             }
         }
     }
 
-    private void persistAssistantMessage(UUID conversationId, String text, String finishReason) {
-        if (text.isEmpty()) {
+    /**
+     * The tool_invocation columns are {@code jsonb} objects. Tool arguments
+     * always are; a result need not be — MCP returns a content array — so
+     * anything else is wrapped rather than widening the column type.
+     *
+     * <p>Converted to plain Java values rather than kept as {@code JsonNode}s:
+     * Hibernate would otherwise serialise the node objects themselves, which
+     * comes out as {@code {"int":true,"naN":false,…}} instead of the value.
+     *
+     * <p>Note the absence of {@code asString()}: in Jackson 3 that throws on
+     * arrays and objects, where Jackson 2 returned an empty string.
+     */
+    private Map<String, Object> asObject(JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode()) {
+            return Map.of();
+        }
+        if (node.isObject()) {
+            return objectMapper.convertValue(node, new TypeReference<Map<String, Object>>() {});
+        }
+        return Map.of("value", objectMapper.convertValue(node, Object.class));
+    }
+
+    /** Mutable holder pairing a ToolCall with the ToolResult that follows it. */
+    private static final class PendingInvocation {
+
+        private final String serverKey;
+        private final String toolName;
+        private final Map<String, Object> args;
+        private Map<String, Object> result;
+        private Boolean ok;
+        private Integer durationMs;
+
+        PendingInvocation(String serverKey, String toolName, Map<String, Object> args) {
+            this.serverKey = serverKey;
+            this.toolName = toolName;
+            this.args = args;
+        }
+
+        void complete(Map<String, Object> result, boolean ok, long millis) {
+            this.result = result;
+            this.ok = ok;
+            this.durationMs = (int) Math.min(millis, Integer.MAX_VALUE);
+        }
+
+        ToolInvocationEntity toEntity(UUID messageId) {
+            return new ToolInvocationEntity(messageId, serverKey, toolName, args, result, ok, durationMs);
+        }
+    }
+
+    private void persistAssistantMessage(UUID conversationId, String text, String finishReason,
+                                         Collection<PendingInvocation> invocations) {
+        // A turn that only called tools and produced no text still leaves a
+        // record worth keeping, so an empty answer is not on its own a reason to
+        // skip the write.
+        if (text.isEmpty() && invocations.isEmpty()) {
             return;
         }
         try {
@@ -206,6 +318,12 @@ public class ChatService {
                 var message = new MessageEntity(conversationId, seq, MessageRole.ASSISTANT, text);
                 message.setFinishReason(finishReason);
                 messages.save(message);
+
+                if (!invocations.isEmpty()) {
+                    toolInvocations.saveAll(invocations.stream()
+                            .map(pending -> pending.toEntity(message.getId()))
+                            .toList());
+                }
 
                 conversation.touch();
                 conversations.save(conversation);

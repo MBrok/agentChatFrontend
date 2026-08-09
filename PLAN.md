@@ -540,15 +540,20 @@ additive. If you start with the MCP registry, you'll debug two unknowns at once.
    `toolsChangeConsumer`, `listTools`, `ping` and `closeGracefully` all exist as
    described. One correction — headers go through `requestBuilder(HttpRequest.Builder)`,
    not the `customizeRequest(...)` sketched in §4, which does not exist. The tool-name
-   prefix generator is still unverified; check it in phase 3.
+   prefix generator exists as described (`McpToolNamePrefixGenerator`), but phase 3
+   passes `SyncMcpToolCallback.builder().prefixedToolName(...)` our own server key
+   instead: it is what the user typed, it is stable, and it keeps the mapping under
+   our control for the UI.
 3. **The model backend is a single point of failure.** Two of the three chat models
    LiteLLM advertises are already broken at the backend, and the app has no fallback:
    if `gemma-4-31B-it` goes the same way, every turn fails. Cheap mitigation is a
    clear error surfaced from `Failure`, not a retry loop.
 4. **`a2a-java` is young.** Client docs reference 1.2.0 Final; the SDK has already
    reshuffled coordinates once. Pin the version and isolate behind `A2aChatEngine`.
-5. **Tool-call event visibility** depends on the decorator trick working inside the
-   auto-registered `ToolCallingAdvisor`. Fallback is a hand-rolled tool loop.
+5. ~~**Tool-call event visibility**~~ — resolved in phase 3. The decorator works
+   inside the auto-registered `ToolCallingAdvisor`; no hand-rolled tool loop was
+   needed. Tool events are published into a side sink and merged back into the
+   response stream, which the sink's completion ties to the model flux finishing.
 6. **SSE through proxies.** Needs `proxy_buffering off` and a heartbeat. Will look like
    a mysterious hang in staging if missed.
 7. **Remote-only MCP limits the server catalogue.** Many published MCP servers are stdio

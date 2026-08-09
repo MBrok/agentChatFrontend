@@ -9,6 +9,16 @@ export interface ConversationSummary {
   updatedAt: string
 }
 
+export interface ToolInvocationView {
+  id: string
+  serverKey: string
+  toolName: string
+  args: Record<string, unknown> | null
+  result: Record<string, unknown> | null
+  ok: boolean | null
+  durationMs: number | null
+}
+
 export interface MessageView {
   id: string
   seq: number
@@ -16,6 +26,7 @@ export interface MessageView {
   text: string
   finishReason: string | null
   createdAt: string
+  toolInvocations: ToolInvocationView[]
 }
 
 export interface TurnAccepted {
@@ -51,3 +62,10 @@ export const startTurn = (conversationId: string, text: string, modelKey: string
 
 export const cancelTurn = (turnId: string) =>
   apiSend<void>('POST', `/turns/${turnId}/cancel`)
+
+/** Which MCP servers this conversation may draw tools from. */
+export const getConversationMcpServers = (id: string, signal?: AbortSignal) =>
+  apiGet<{ serverIds: string[] }>(`/conversations/${id}/mcp-servers`, signal)
+
+export const setConversationMcpServers = (id: string, serverIds: string[]) =>
+  apiSend<{ serverIds: string[] }>('PUT', `/conversations/${id}/mcp-servers`, { serverIds })

@@ -2,6 +2,7 @@ package de.brodb.chatfrontend.chat;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,11 +20,15 @@ import org.springframework.web.bind.annotation.RestController;
 import de.brodb.chatfrontend.chat.ChatDtos.ConversationSummary;
 import de.brodb.chatfrontend.chat.ChatDtos.CreateConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.CreateTurnRequest;
+import de.brodb.chatfrontend.chat.ChatDtos.McpServerSelection;
 import de.brodb.chatfrontend.chat.ChatDtos.MessageView;
+import de.brodb.chatfrontend.chat.ChatDtos.ToolInvocationView;
 import de.brodb.chatfrontend.chat.ChatDtos.RenameConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.TurnAccepted;
 import de.brodb.chatfrontend.common.MissingCredentialException;
 import de.brodb.chatfrontend.engine.ModelCredential;
+import de.brodb.chatfrontend.persistence.MessageEntity;
+import de.brodb.chatfrontend.persistence.ToolInvocationEntity;
 import jakarta.validation.Valid;
 
 @RestController
@@ -73,7 +79,34 @@ public class ConversationController {
 
     @GetMapping("/{id}/messages")
     public List<MessageView> messages(@PathVariable UUID id) {
-        return chatService.listMessages(id).stream().map(MessageView::of).toList();
+        var messages = chatService.listMessages(id);
+        // Fetched in one query and grouped here, rather than per message: a long
+        // conversation would otherwise issue one query per row.
+        var invocationsByMessage = chatService
+                .toolInvocationsFor(messages.stream().map(MessageEntity::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(ToolInvocationEntity::getMessageId));
+
+        return messages.stream()
+                .map(message -> MessageView.of(message,
+                        invocationsByMessage.getOrDefault(message.getId(), List.of()).stream()
+                                .map(ToolInvocationView::of)
+                                .toList()))
+                .toList();
+    }
+
+    /** Which MCP servers this conversation may draw tools from (PLAN.md §10). */
+    @GetMapping("/{id}/mcp-servers")
+    public McpServerSelection mcpServers(@PathVariable UUID id) {
+        return new McpServerSelection(chatService.mcpServerIds(id));
+    }
+
+    @PutMapping("/{id}/mcp-servers")
+    public McpServerSelection setMcpServers(@PathVariable UUID id,
+                                            @RequestBody McpServerSelection selection) {
+        chatService.setMcpServerIds(id, selection.serverIds() == null
+                ? List.of() : selection.serverIds());
+        return new McpServerSelection(chatService.mcpServerIds(id));
     }
 
     /**

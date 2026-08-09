@@ -1,5 +1,6 @@
 package de.brodb.chatfrontend.engine;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -9,5 +10,12 @@ import java.util.UUID;
  * @param conversationId doubles as Spring AI's {@code ChatMemory.CONVERSATION_ID}
  * @param userText       the user's prompt
  * @param credential     the caller's model key; never stored, never logged
+ * @param mcpServerIds   MCP servers this turn may draw tools from; empty means none
  */
-public record ChatTurn(UUID turnId, UUID conversationId, String userText, ModelCredential credential) {}
+public record ChatTurn(UUID turnId, UUID conversationId, String userText,
+                       ModelCredential credential, List<UUID> mcpServerIds) {
+
+    public ChatTurn {
+        mcpServerIds = mcpServerIds == null ? List.of() : List.copyOf(mcpServerIds);
+    }
+}

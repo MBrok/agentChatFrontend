@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { cancelTurn, startTurn } from '../../api/chat'
 import { ApiError } from '../../api/client'
 import { openTurnStream, type ChatEvent } from '../../api/events'
+import type { ToolCall } from './ToolCallCard'
 import { useModelKey } from '../auth/ModelKeyContext'
 
 export type TurnStatus = 'idle' | 'streaming' | 'error'
@@ -28,6 +29,7 @@ export function useTurnStream(conversationId: string | undefined) {
   const [status, setStatus] = useState<TurnStatus>('idle')
   const [error, setError] = useState<string | null>(null)
   const [usage, setUsage] = useState<Usage | null>(null)
+  const [toolCalls, setToolCalls] = useState<ToolCall[]>([])
 
   const bufferRef = useRef('')
   const frameRef = useRef<number | null>(null)
@@ -52,6 +54,7 @@ export function useTurnStream(conversationId: string | undefined) {
     }
     bufferRef.current = ''
     setStreamingText('')
+    setToolCalls([])
     turnIdRef.current = null
   }, [])
 
@@ -75,14 +78,35 @@ export function useTurnStream(conversationId: string | undefined) {
         case 'usage':
           setUsage({ inputTokens: event.inputTokens, outputTokens: event.outputTokens })
           break
+        case 'tool_call':
+          // Rendered immediately, so a slow tool shows as running rather than as
+          // the stream having stalled.
+          setToolCalls((current) => [
+            ...current,
+            {
+              id: event.id,
+              serverKey: event.server,
+              toolName: event.tool,
+              args: event.args,
+            },
+          ])
+          break
+        case 'tool_result':
+          setToolCalls((current) =>
+            current.map((call) =>
+              call.id === event.id
+                ? { ...call, result: event.result, ok: event.ok, durationMs: event.millis }
+                : call,
+            ),
+          )
+          break
         case 'failure':
           setError(`${event.code}: ${event.message}`)
           setStatus('error')
           break
         default:
-          // message_start, tool events, A2A events: nothing to render yet in
-          // phase 1. Absence is the contract, so unknown types are ignored
-          // rather than treated as errors.
+          // message_start and the A2A events. Absence is the contract, so
+          // unknown types are ignored rather than treated as errors.
           break
       }
     },
@@ -99,6 +123,7 @@ export function useTurnStream(conversationId: string | undefined) {
 
       setError(null)
       setUsage(null)
+      setToolCalls([])
       bufferRef.current = ''
       setStreamingText('')
       setStatus('streaming')
@@ -153,5 +178,5 @@ export function useTurnStream(conversationId: string | undefined) {
     }
   }, [])
 
-  return { streamingText, status, error, usage, send, cancel }
+  return { streamingText, status, error, usage, toolCalls, send, cancel }
 }

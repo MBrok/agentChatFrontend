@@ -4,10 +4,9 @@ AI chat app with chat history, runtime-configurable MCP servers, and two operati
 modes (direct agent loop / A2A delegation). See [PLAN.md](PLAN.md) for the design and
 the phased build order.
 
-**Status: phase 2 complete** — direct chat end to end (SSE streaming, history,
-cancellation, chat memory), plus the MCP connection registry with settings CRUD, a
-test-connection probe and a status board. MCP tools are **not yet wired into the chat
-loop**; that is phase 3.
+**Status: phase 3 complete** — direct chat with MCP tools in the loop. Tool calls
+stream as events, render as collapsible cards, and persist alongside the message.
+Servers are selected per conversation. A2A mode is phase 4.
 
 ## Requirements
 
@@ -122,6 +121,14 @@ DDL.
   builds the async client itself from fresh `ClientOptions` with no credential and
   fails — and streaming runs on the async client. Also use `.credential(...)`, not
   `.apiKey(...)`: the SDK's validation only recognises the former.
+- **Jackson 3 renamed the node classes and made coercion strict.** `TextNode` is
+  `StringNode`, `fieldNames()` is `propertyNames()`, `asText()` is `asString()` — and
+  `asString()` now *throws* on arrays and objects where Jackson 2 returned an empty
+  string. MCP returns its tool content as an array, so this one killed whole turns
+  before it was caught.
+- **Convert `JsonNode` to plain Java before persisting it.** Handed a node, Hibernate
+  serialises the node object itself: `{"int":true,"naN":false,…}` instead of the
+  value.
 - **The MCP transport takes headers via `requestBuilder(...)`.** PLAN.md §4 sketches
   `customizeRequest(b -> ...)`; no such method exists. Pass a prepared
   `HttpRequest.Builder` instead. The rest of §4's names check out:

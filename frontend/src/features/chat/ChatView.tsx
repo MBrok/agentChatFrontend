@@ -4,6 +4,8 @@ import { useParams } from 'react-router-dom'
 import { listMessages } from '../../api/chat'
 import { useModelKey } from '../auth/ModelKeyContext'
 import { ModelKeyPrompt } from '../auth/ModelKeyPrompt'
+import { McpServerChips } from './McpServerChips'
+import { ToolCallCard } from './ToolCallCard'
 import { useTurnStream } from './useTurnStream'
 
 export function ChatView() {
@@ -18,7 +20,8 @@ export function ChatView() {
   })
 
   const { key: modelKey } = useModelKey()
-  const { streamingText, status, error, usage, send, cancel } = useTurnStream(conversationId)
+  const { streamingText, status, error, usage, toolCalls, send, cancel } =
+    useTurnStream(conversationId)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -48,6 +51,20 @@ export function ChatView() {
         {messages?.map((message) => (
           <article key={message.id} className={`msg ${message.role.toLowerCase()}`}>
             <div className="msg-role">{message.role === 'USER' ? 'Du' : 'Assistent'}</div>
+            {message.toolInvocations?.map((invocation) => (
+              <ToolCallCard
+                key={invocation.id}
+                call={{
+                  id: invocation.id,
+                  serverKey: invocation.serverKey,
+                  toolName: invocation.toolName,
+                  args: invocation.args,
+                  result: invocation.result,
+                  ok: invocation.ok,
+                  durationMs: invocation.durationMs,
+                }}
+              />
+            ))}
             <div className="msg-text">{message.text}</div>
             {message.finishReason === 'cancelled' && (
               <div className="msg-note">abgebrochen</div>
@@ -58,6 +75,9 @@ export function ChatView() {
         {streaming && (
           <article className="msg assistant">
             <div className="msg-role">Assistent</div>
+            {toolCalls.map((call) => (
+              <ToolCallCard key={call.id} call={call} />
+            ))}
             <div className="msg-text">
               {streamingText}
               <span className="cursor" aria-hidden="true" />
@@ -80,6 +100,7 @@ export function ChatView() {
         </div>
       ) : (
       <form className="composer" onSubmit={submit}>
+        <McpServerChips conversationId={conversationId} />
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

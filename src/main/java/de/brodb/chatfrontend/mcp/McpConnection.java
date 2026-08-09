@@ -67,6 +67,17 @@ public final class McpConnection implements AutoCloseable {
         return lastCheckedAt;
     }
 
+    /**
+     * The live client, or null when not READY.
+     *
+     * <p>Package-private on purpose: {@code McpSyncClient} must not leak outside
+     * this package (PLAN.md §12, risk 1). {@link McpToolCallbackSupplier} is the
+     * one bridge to the engine.
+     */
+    McpSyncClient client() {
+        return status == McpStatus.READY ? client : null;
+    }
+
     int failureCount() {
         return failureCount;
     }

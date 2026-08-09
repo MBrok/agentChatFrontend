@@ -7,29 +7,39 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 
 import de.brodb.chatfrontend.engine.ChatEngine;
 import de.brodb.chatfrontend.engine.ChatEvent;
 import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.engine.ChatTurn;
+import de.brodb.chatfrontend.engine.ObservingToolCallback;
+import de.brodb.chatfrontend.engine.ToolCallbackSupplier;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Sinks;
+import tools.jackson.databind.ObjectMapper;
 
 /**
- * Direct mode: this app calls the model itself (PLAN.md §5).
- *
- * <p>Phase 1 has no tools — the point of this phase is to prove the streaming
- * spine. Tool callbacks arrive in phase 3, per turn rather than as defaults.
+ * Direct mode: this app calls the model itself and runs the tool loop
+ * (PLAN.md §5).
  */
 @Component
 public class DirectChatEngine implements ChatEngine {
 
     private final ChatClientFactory chatClientFactory;
     private final ChatMemory chatMemory;
+    private final ToolCallbackSupplier toolCallbackSupplier;
+    private final ObjectMapper objectMapper;
 
-    public DirectChatEngine(ChatClientFactory chatClientFactory, ChatMemory chatMemory) {
+    public DirectChatEngine(ChatClientFactory chatClientFactory,
+                            ChatMemory chatMemory,
+                            ToolCallbackSupplier toolCallbackSupplier,
+                            ObjectMapper objectMapper) {
         this.chatClientFactory = chatClientFactory;
         this.chatMemory = chatMemory;
+        this.toolCallbackSupplier = toolCallbackSupplier;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -43,8 +53,13 @@ public class DirectChatEngine implements ChatEngine {
         var finishReason = new AtomicReference<>("stop");
         var usage = new AtomicReference<ChatEvent.Usage>();
 
-        // Resolved per turn: the key belongs to the caller, not to the process.
-        Flux<ChatEvent> body = chatClientFactory.forCredential(turn.credential())
+        // Tool calls happen inside the model's tool loop, off the response
+        // stream. They are published here and merged back in, which is why this
+        // sink exists at all.
+        Sinks.Many<ChatEvent> toolEvents = Sinks.many().unicast().onBackpressureBuffer();
+        List<ToolCallback> callbacks = observedCallbacks(turn, toolEvents);
+
+        var request = chatClientFactory.forCredential(turn.credential())
                 .prompt()
                 .user(turn.userText())
                 .advisors(a -> a
@@ -52,7 +67,15 @@ public class DirectChatEngine implements ChatEngine {
                         // Mandatory whenever a memory advisor is attached:
                         // omitting it throws IllegalArgumentException at request
                         // time.
-                        .param(ChatMemory.CONVERSATION_ID, turn.conversationId().toString()))
+                        .param(ChatMemory.CONVERSATION_ID, turn.conversationId().toString()));
+
+        if (!callbacks.isEmpty()) {
+            // Per request, not as defaults: which servers a turn may use is a
+            // property of the conversation, not of the client.
+            request = request.toolCallbacks(callbacks);
+        }
+
+        Flux<ChatEvent> body = request
                 .stream()
                 // chatResponse(), not content(), so usage and finish reasons
                 // come through alongside the text.
@@ -88,7 +111,10 @@ public class DirectChatEngine implements ChatEngine {
                     }
 
                     return events;
-                });
+                })
+                // Closing the tool sink here is what lets the merge below
+                // terminate; the sink has no other completion signal.
+                .doFinally(signal -> toolEvents.tryEmitComplete());
 
         // Deferred so the accumulated finish reason and usage are read after the
         // body completes, not when the pipeline is assembled.
@@ -102,6 +128,17 @@ public class DirectChatEngine implements ChatEngine {
             return Flux.fromIterable(events);
         });
 
-        return Flux.concat(Flux.just(new ChatEvent.MessageStart(messageId)), body, tail);
+        return Flux.concat(
+                Flux.just(new ChatEvent.MessageStart(messageId)),
+                Flux.merge(body, toolEvents.asFlux()),
+                tail);
+    }
+
+    private List<ToolCallback> observedCallbacks(ChatTurn turn, Sinks.Many<ChatEvent> toolEvents) {
+        return toolCallbackSupplier.toolCallbacksFor(turn.mcpServerIds()).stream()
+                .map(prefixed -> (ToolCallback) new ObservingToolCallback(
+                        prefixed.callback(), prefixed.serverKey(),
+                        event -> toolEvents.tryEmitNext(event), objectMapper))
+                .toList();
     }
 }

@@ -1,11 +1,14 @@
 package de.brodb.chatfrontend.chat;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.persistence.ConversationEntity;
 import de.brodb.chatfrontend.persistence.MessageEntity;
+import de.brodb.chatfrontend.persistence.ToolInvocationEntity;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -23,14 +26,27 @@ public final class ChatDtos {
         }
     }
 
-    public record MessageView(UUID id, int seq, String role, String text, String finishReason,
-                              Instant createdAt) {
+    public record ToolInvocationView(UUID id, String serverKey, String toolName,
+                                     Map<String, Object> args, Map<String, Object> result,
+                                     Boolean ok, Integer durationMs) {
 
-        static MessageView of(MessageEntity entity) {
-            return new MessageView(entity.getId(), entity.getSeq(), entity.getRole().name(),
-                    entity.getText(), entity.getFinishReason(), entity.getCreatedAt());
+        static ToolInvocationView of(ToolInvocationEntity entity) {
+            return new ToolInvocationView(entity.getId(), entity.getServerKey(), entity.getToolName(),
+                    entity.getArgs(), entity.getResult(), entity.getOk(), entity.getDurationMs());
         }
     }
+
+    public record MessageView(UUID id, int seq, String role, String text, String finishReason,
+                              Instant createdAt, List<ToolInvocationView> toolInvocations) {
+
+        static MessageView of(MessageEntity entity, List<ToolInvocationView> toolInvocations) {
+            return new MessageView(entity.getId(), entity.getSeq(), entity.getRole().name(),
+                    entity.getText(), entity.getFinishReason(), entity.getCreatedAt(),
+                    toolInvocations);
+        }
+    }
+
+    public record McpServerSelection(List<UUID> serverIds) {}
 
     public record CreateConversationRequest(@Size(max = 200) String title) {}
 
