@@ -20,6 +20,7 @@
   <properties>
     <java.version>25</java.version>
     <spring-ai.version>2.0.0</spring-ai.version>
+    <a2a.version>1.2.0.Final</a2a.version>
     <!-- Pinned so Maven builds are reproducible regardless of the local Node. -->
     <node.version>v24.19.0</node.version>
     <npm.version>11.17.0</npm.version>
@@ -84,6 +85,23 @@
     <dependency>
       <groupId>org.springframework.security</groupId>
       <artifactId>spring-security-crypto</artifactId>
+    </dependency>
+
+    <!--
+      A2A client. The transport is a separate artifact: the client alone gives
+      you the API with no way to actually reach an agent. Pinned rather than
+      managed by a BOM, because the SDK is young and its coordinates have moved
+      before (PLAN.md §12, risk 4).
+    -->
+    <dependency>
+      <groupId>org.a2aproject.sdk</groupId>
+      <artifactId>a2a-java-sdk-client</artifactId>
+      <version>${a2a.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.a2aproject.sdk</groupId>
+      <artifactId>a2a-java-sdk-client-transport-jsonrpc</artifactId>
+      <version>${a2a.version}</version>
     </dependency>
 
     <!--

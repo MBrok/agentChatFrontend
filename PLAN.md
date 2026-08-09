@@ -335,20 +335,29 @@ The duplication is intentional. Don't try to serve the UI from chat memory.
 No local model call. The backend resolves the agent's card, forwards the turn, and maps
 the agent's event stream onto the same `ChatEvent` protocol.
 
+The sketch below was **corrected against the shipped 1.2.0.Final jars** — the
+original draft had the wrong package, the wrong card resolver and no transport.
+
 ```java
-AgentCard card = A2ACardResolver.builder()
-        .baseUrl(agent.baseUrl())
-        .build()
-        .getAgentCard();                     // GET /.well-known/agent-card.json
+// Package is org.a2aproject.sdk, not io.a2a. A2A is a facade; there is no
+// A2ACardResolver.builder() on the client path.
+AgentCard card = A2A.getAgentCard(agent.baseUrl());   // /.well-known/agent-card.json
 
 var client = Client.builder(card)
+        // Mandatory. a2a-java-sdk-client alone has no transport, so a client
+        // built without this cannot reach anything.
+        .withTransport(JSONRPCTransport.class, new JSONRPCTransportConfigBuilder())
         .clientConfig(config)
         .addConsumer((event, c) -> sink.tryEmitNext(map(event)))
         .streamingErrorHandler(err -> sink.tryEmitNext(new Failure("a2a", err.getMessage())))
         .build();
 
-client.sendMessage(message);
+client.sendMessage(A2A.toUserMessage(text), List.of(consumer), errorHandler, null);
 ```
+
+Events arrive as `ClientEvent`: `MessageEvent` (getMessage), `TaskEvent` (getTask)
+and `TaskUpdateEvent` (getTask + getUpdateEvent). Cancellation is
+`client.cancelTask(new CancelTaskParams(taskId), null)`.
 
 Key behaviours:
 
