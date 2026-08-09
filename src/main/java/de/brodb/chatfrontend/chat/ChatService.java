@@ -141,6 +141,18 @@ public class ChatService {
         return conversations.save(conversation);
     }
 
+    /**
+     * Assigns a model profile. Null falls back to the deployment defaults, which
+     * is also what happens when the assigned profile is later deleted.
+     */
+    @Transactional
+    public ConversationEntity setModelProfile(UUID id, UUID modelProfileId) {
+        var conversation = getConversation(id);
+        conversation.setModelProfileId(modelProfileId);
+        conversation.touch();
+        return conversations.save(conversation);
+    }
+
     @Transactional
     public ConversationEntity rename(UUID id, String title) {
         var conversation = getConversation(id);
@@ -203,7 +215,8 @@ public class ChatService {
         }
 
         var subscription = engine.stream(
-                        new ChatTurn(turn.id(), conversationId, userText, credential, serverIds))
+                        new ChatTurn(turn.id(), conversationId, userText, credential, serverIds,
+                                conversation.getModelProfileId()))
                 .subscribeOn(Schedulers.fromExecutorService(turnExecutor))
                 .doOnNext(event -> {
                     try {

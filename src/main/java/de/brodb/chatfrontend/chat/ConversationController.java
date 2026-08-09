@@ -23,6 +23,7 @@ import de.brodb.chatfrontend.chat.ChatDtos.CreateTurnRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.McpServerSelection;
 import de.brodb.chatfrontend.chat.ChatDtos.MessageView;
 import de.brodb.chatfrontend.chat.ChatDtos.ModeRequest;
+import de.brodb.chatfrontend.chat.ChatDtos.ModelProfileRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.ToolInvocationView;
 import de.brodb.chatfrontend.chat.ChatDtos.RenameConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.TurnAccepted;
@@ -94,6 +95,14 @@ public class ConversationController {
                                 .map(ToolInvocationView::of)
                                 .toList()))
                 .toList();
+    }
+
+    /** Assigns the model profile that supplies the system prompt and options. */
+    @PutMapping("/{id}/model-profile")
+    public ConversationSummary setModelProfile(@PathVariable UUID id,
+                                               @RequestBody ModelProfileRequest request) {
+        return ConversationSummary.of(
+                chatService.setModelProfile(id, request.modelProfileId()));
     }
 
     /** Switches between the local agent loop and delegation to a remote agent. */

@@ -18,11 +18,12 @@ public final class ChatDtos {
     private ChatDtos() {
     }
 
-    public record ConversationSummary(UUID id, String title, ChatMode mode, Instant updatedAt) {
+    public record ConversationSummary(UUID id, String title, ChatMode mode, UUID modelProfileId,
+                                      Instant updatedAt) {
 
         static ConversationSummary of(ConversationEntity entity) {
             return new ConversationSummary(entity.getId(), entity.getTitle(), entity.getMode(),
-                    entity.getUpdatedAt());
+                    entity.getModelProfileId(), entity.getUpdatedAt());
         }
     }
 
@@ -49,6 +50,8 @@ public final class ChatDtos {
     public record McpServerSelection(List<UUID> serverIds) {}
 
     public record ModeRequest(ChatMode mode, UUID a2aAgentId) {}
+
+    public record ModelProfileRequest(UUID modelProfileId) {}
 
     public record CreateConversationRequest(@Size(max = 200) String title) {}
 

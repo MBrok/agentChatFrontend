@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,7 @@ import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.engine.ChatTurn;
 import de.brodb.chatfrontend.engine.ObservingToolCallback;
 import de.brodb.chatfrontend.engine.ToolCallbackSupplier;
+import de.brodb.chatfrontend.profiles.ModelProfileService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 import tools.jackson.databind.ObjectMapper;
@@ -31,15 +33,18 @@ public class DirectChatEngine implements ChatEngine {
     private final ChatMemory chatMemory;
     private final ToolCallbackSupplier toolCallbackSupplier;
     private final ObjectMapper objectMapper;
+    private final ModelProfileService modelProfiles;
 
     public DirectChatEngine(ChatClientFactory chatClientFactory,
                             ChatMemory chatMemory,
                             ToolCallbackSupplier toolCallbackSupplier,
-                            ObjectMapper objectMapper) {
+                            ObjectMapper objectMapper,
+                            ModelProfileService modelProfiles) {
         this.chatClientFactory = chatClientFactory;
         this.chatMemory = chatMemory;
         this.toolCallbackSupplier = toolCallbackSupplier;
         this.objectMapper = objectMapper;
+        this.modelProfiles = modelProfiles;
     }
 
     @Override
@@ -59,8 +64,17 @@ public class DirectChatEngine implements ChatEngine {
         Sinks.Many<ChatEvent> toolEvents = Sinks.many().unicast().onBackpressureBuffer();
         List<ToolCallback> callbacks = observedCallbacks(turn, toolEvents);
 
+        // Resolved per turn rather than baked into the cached client: model,
+        // temperature and system prompt are properties of the conversation's
+        // profile, not of the credential the client was built for.
+        var settings = modelProfiles.settingsFor(turn.modelProfileId());
+
         var request = chatClientFactory.forCredential(turn.credential())
                 .prompt()
+                .options(OpenAiChatOptions.builder()
+                        .model(settings.modelId())
+                        .temperature(settings.temperature())
+                        .maxTokens(settings.maxTokens()))
                 .user(turn.userText())
                 .advisors(a -> a
                         .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
@@ -68,6 +82,10 @@ public class DirectChatEngine implements ChatEngine {
                         // omitting it throws IllegalArgumentException at request
                         // time.
                         .param(ChatMemory.CONVERSATION_ID, turn.conversationId().toString()));
+
+        if (settings.hasSystemPrompt()) {
+            request = request.system(settings.systemPrompt());
+        }
 
         if (!callbacks.isEmpty()) {
             // Per request, not as defaults: which servers a turn may use is a

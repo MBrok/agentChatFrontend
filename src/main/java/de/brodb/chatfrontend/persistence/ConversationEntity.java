@@ -88,6 +88,14 @@ public class ConversationEntity {
         this.mode = mode;
     }
 
+    public UUID getModelProfileId() {
+        return modelProfileId;
+    }
+
+    public void setModelProfileId(UUID modelProfileId) {
+        this.modelProfileId = modelProfileId;
+    }
+
     public UUID getA2aAgentId() {
         return a2aAgentId;
     }

@@ -4,7 +4,10 @@ AI chat app with chat history, runtime-configurable MCP servers, and two operati
 modes (direct agent loop / A2A delegation). See [PLAN.md](PLAN.md) for the design and
 the phased build order.
 
-**Status: phase 4 backend complete** — A2A delegation works end to end on the server
+**Status: direct path complete** — model profiles carry the system prompt, model,
+temperature and max tokens; a conversation picks one, and MCP tools run per turn.
+
+Older status, still true: **phase 4 backend complete** — A2A delegation works end to end on the server
 side: agents are stored with cached cards, a conversation switches between direct and
 A2A mode, and remote events map onto the same `ChatEvent` protocol.
 
