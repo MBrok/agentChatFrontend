@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import de.brodb.chatfrontend.engine.direct.ModelProperties;
+import de.brodb.chatfrontend.settings.AppSettingsService;
 import de.brodb.chatfrontend.engine.direct.ModelSettings;
 import de.brodb.chatfrontend.persistence.ModelProfileEntity;
 import de.brodb.chatfrontend.persistence.ModelProfileRepository;
@@ -19,11 +19,11 @@ public class ModelProfileService {
     private static final String OWNER = "local";
 
     private final ModelProfileRepository repository;
-    private final ModelProperties properties;
+    private final AppSettingsService appSettings;
 
-    public ModelProfileService(ModelProfileRepository repository, ModelProperties properties) {
+    public ModelProfileService(ModelProfileRepository repository, AppSettingsService appSettings) {
         this.repository = repository;
-        this.properties = properties;
+        this.appSettings = appSettings;
     }
 
     @Transactional(readOnly = true)
@@ -67,23 +67,24 @@ public class ModelProfileService {
      */
     @Transactional(readOnly = true)
     public ModelSettings settingsFor(UUID profileId) {
+        var base = appSettings.current();
         if (profileId == null) {
-            return ModelSettings.defaults(properties);
+            return ModelSettings.defaults(base);
         }
         return repository.findById(profileId)
                 .map(profile -> new ModelSettings(
-                        blankToNull(profile.getModelId(), properties.name()),
+                        blankToNull(profile.getModelId(), base.model()),
                         profile.getSystemPrompt(),
                         profile.getTemperature() == null
-                                ? properties.temperature() : profile.getTemperature().doubleValue(),
+                                ? base.temperature() : profile.getTemperature().doubleValue(),
                         profile.getMaxTokens()))
-                .orElseGet(() -> ModelSettings.defaults(properties));
+                .orElseGet(() -> ModelSettings.defaults(base));
     }
 
     private void apply(ModelProfileEntity entity, String name, String modelId, String systemPrompt,
                        Float temperature, Integer maxTokens) {
         entity.setName(name);
-        entity.setModelId(blankToNull(modelId, properties.name()));
+        entity.setModelId(blankToNull(modelId, appSettings.current().model()));
         entity.setSystemPrompt(systemPrompt == null || systemPrompt.isBlank() ? null : systemPrompt);
         entity.setTemperature(temperature);
         entity.setMaxTokens(maxTokens);

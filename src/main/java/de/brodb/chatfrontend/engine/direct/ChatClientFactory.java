@@ -18,6 +18,7 @@ import com.openai.core.ClientOptions;
 import com.openai.credential.BearerTokenCredential;
 
 import de.brodb.chatfrontend.engine.ModelCredential;
+import de.brodb.chatfrontend.settings.AppSettingsService;
 
 /**
  * Builds a {@link ChatClient} for a caller-supplied key.
@@ -40,6 +41,7 @@ public class ChatClientFactory {
     private static final int MAX_CACHED_CLIENTS = 16;
 
     private final ModelProperties properties;
+    private final AppSettingsService appSettings;
 
     /** Access-ordered, so the least recently used key is the one evicted. */
     private final Map<String, ChatClient> cache = Collections.synchronizedMap(
@@ -50,8 +52,12 @@ public class ChatClientFactory {
                 }
             });
 
-    public ChatClientFactory(ModelProperties properties) {
+    public ChatClientFactory(ModelProperties properties, AppSettingsService appSettings) {
         this.properties = properties;
+        this.appSettings = appSettings;
+        // Clients are built against a base URL. When it changes, every cached
+        // client is left pointing at the old endpoint.
+        appSettings.onBaseUrlChanged(cache::clear);
     }
 
     public ChatClient forCredential(ModelCredential credential) {
@@ -73,7 +79,7 @@ public class ChatClientFactory {
 
         var clientOptions = ClientOptions.builder()
                 .httpClient(httpClient)
-                .baseUrl(properties.baseUrl())
+                .baseUrl(appSettings.current().baseUrl())
                 // Not apiKey(): the SDK's own validation only recognises an
                 // explicit credential and rejects the build otherwise, with
                 // "At least one credential source must be specified".
@@ -88,8 +94,9 @@ public class ChatClientFactory {
                 .openAiClient(new OpenAIClientImpl(clientOptions))
                 .openAiClientAsync(new OpenAIClientAsyncImpl(clientOptions))
                 .options(OpenAiChatOptions.builder()
-                        .model(properties.name())
-                        .temperature(properties.temperature())
+                        // Placeholder only: every turn overrides these per
+                        // request from the profile or the stored defaults.
+                        .model(appSettings.current().model())
                         .build())
                 .build();
 

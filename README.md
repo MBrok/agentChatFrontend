@@ -37,12 +37,25 @@ dev database. Every field is overridable by environment variable:
 | `DB_NAME` | `chat-frontend-test` |
 | `DB_USER` | `chat-frontend-test` |
 | `DB_PASSWORD` | `chat-frontend-test` |
-| `LITELLM_BASE_URL` | `http://spark-3182:4000` |
-| `LLM_MODEL` | `gemma-4-31B-it` |
+| `LITELLM_BASE_URL` | `http://spark-3182:4000` — seed only, see below |
+| `LLM_MODEL` | `gemma-4-31B-it` — seed only, see below |
 | `APP_SECRET_KEY` | none — required only to store MCP server headers |
 
 The default password is a throwaway for the shared test database. Anything real
 belongs in `DB_PASSWORD`, not in the file.
+
+### The model base configuration lives in the database
+
+Base URL, default model and default temperature are stored in `app_setting` and
+editable at runtime through `/api/settings/model`. Switching the served model is no
+longer a file edit and a restart.
+
+`LITELLM_BASE_URL` and `LLM_MODEL` are **seeds only**: written on first start when the
+row is absent, and never read again. That keeps them useful for provisioning a fresh
+deployment without making them the authority.
+
+Changing the base URL clears the cached chat clients — they are built against a URL,
+and a stale one keeps talking to the old endpoint.
 
 ### The model key is not configured
 
