@@ -72,7 +72,7 @@ export function ConversationSidebar() {
 
       <footer className="sidebar-footer">
         <NavLink to="/settings/models" className="settings-link">
-          Modellprofile
+          Lokale Agenten
         </NavLink>
         <NavLink to="/settings/mcp" className="settings-link">
           MCP-Server

@@ -39,10 +39,10 @@ export function ModelProfilePage() {
     <section className="settings">
       <header className="settings-header">
         <div>
-          <h1>Modellprofile</h1>
+          <h1>Lokale Agenten</h1>
           <p className="muted small">
-            Systemprompt und Modelleinstellungen. Eine Unterhaltung ohne Profil läuft
-            auf den Standardwerten.
+            Systemprompt und Modelleinstellungen für den lokalen Agenten. Eine
+            Unterhaltung ohne Agenten läuft auf den Standardwerten.
           </p>
         </div>
         <Link to="/" className="secondary-link">
@@ -51,7 +51,7 @@ export function ModelProfilePage() {
       </header>
 
       {isPending && <p className="muted">Lade…</p>}
-      {profiles?.length === 0 && <p className="muted small">Noch keine Profile.</p>}
+      {profiles?.length === 0 && <p className="muted small">Noch keine lokalen Agenten.</p>}
 
       <ul className="mcp-list">
         {profiles?.map((profile) => (
@@ -103,7 +103,7 @@ export function ModelProfilePage() {
         />
       ) : (
         <button type="button" onClick={() => setEditing('new')}>
-          + Profil hinzufügen
+          + Lokalen Agenten hinzufügen
         </button>
       )}
     </section>
@@ -143,7 +143,7 @@ function ProfileForm({
         })
       }}
     >
-      <h3>{existing ? 'Profil bearbeiten' : 'Neues Profil'}</h3>
+      <h3>{existing ? 'Lokalen Agenten bearbeiten' : 'Neuer lokaler Agent'}</h3>
 
       <label>
         Name

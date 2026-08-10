@@ -29,7 +29,7 @@ export function ModelProfilePicker({ conversationId }: { conversationId: string 
 
   return (
     <label className="profile-picker">
-      <span className="chips-label">Profil</span>
+      <span className="chips-label">Agent</span>
       <select
         value={conversation?.modelProfileId ?? ''}
         onChange={(event) => assign.mutate(event.target.value || null)}
