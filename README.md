@@ -169,10 +169,12 @@ DDL.
 - **Only one chat model actually works.** `google/gemma-4-12B-it` and
   `qwen-3_6-multimodal` are advertised by LiteLLM but dead at the backend, so the
   model-profile UI must not present the raw `/v1/models` list as if it were usable.
-- **Refetch messages on stream close, not on `message_end`.** The assistant row is
-  written in `doFinally`, which runs after the terminal event but before the sink
-  completes. Refetching on `message_end` races the insert and the message vanishes
-  until the next reload.
+- **`message_end` must be emitted after the row is written, not before.** The client
+  closes its stream on that event and refetches, so anything still uncommitted is
+  simply missing — the finished answer vanishes off the screen. `ChatService` holds
+  the event back and re-emits it after persisting. The client also waits for the
+  refetch before dropping the streamed text, so there is no frame in which the answer
+  exists nowhere.
 - **Spring AI reports `_UNKNOWN` as the finish reason** on the many streaming chunks
   that carry none. Taking it verbatim overwrites the real reason from the final
   chunk.

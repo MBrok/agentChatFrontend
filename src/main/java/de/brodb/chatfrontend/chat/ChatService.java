@@ -241,15 +241,25 @@ public class ChatService {
                 .doFinally(signal -> {
                     if (signal == SignalType.CANCEL) {
                         finishReason.set("cancelled");
-                        turn.emit(new ChatEvent.MessageEnd(
-                                messageId.get() == null ? UUID.randomUUID().toString() : messageId.get(),
-                                "cancelled"));
                     }
                     persistAssistantMessage(conversationId, buffer.toString(), finishReason.get(),
                             invocations.values());
+                    // Only now: the client treats this as "the answer is ready to
+                    // be fetched", and that has to be true when it arrives.
+                    turn.emit(new ChatEvent.MessageEnd(
+                            messageId.get() == null ? UUID.randomUUID().toString() : messageId.get(),
+                            finishReason.get()));
                     turn.complete();
                 })
-                .subscribe(turn::emit,
+                // MessageEnd is held back here and re-emitted below, after the
+                // row is written. The client closes its stream on that event, so
+                // forwarding it immediately let the refetch outrun the insert and
+                // the finished answer vanished until the next reload.
+                .subscribe(event -> {
+                            if (!(event instanceof ChatEvent.MessageEnd)) {
+                                turn.emit(event);
+                            }
+                        },
                         error -> log.error("Unhandled error on turn {}", turn.id(), error));
 
         turn.attach(subscription);

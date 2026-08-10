@@ -18,8 +18,8 @@ export type ChatEvent =
 
 export interface TurnStreamHandlers {
   onEvent: (event: ChatEvent) => void
-  /** Called once the stream ends, for any reason. */
-  onClose: (error?: Error) => void
+  /** Called once the stream ends, for any reason. May be async. */
+  onClose: (error?: Error) => void | Promise<void>
 }
 
 /**
@@ -37,7 +37,7 @@ export function openTurnStream(turnId: string, handlers: TurnStreamHandlers): ()
     if (closed) return
     closed = true
     source.close()
-    handlers.onClose(error)
+    void handlers.onClose(error)
   }
 
   source.addEventListener('chat', (raw) => {

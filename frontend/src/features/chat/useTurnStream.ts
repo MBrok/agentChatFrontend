@@ -134,13 +134,12 @@ export function useTurnStream(conversationId: string | undefined) {
 
         closeRef.current = openTurnStream(accepted.turnId, {
           onEvent: handleEvent,
-          onClose: (streamError) => {
+          onClose: async (streamError) => {
             closeRef.current = null
-            // Refetch only now, not on message_end: the assistant message is
-            // written to the database just before the stream closes, so an
-            // earlier refetch would miss it and the message would vanish until
-            // the next reload.
-            void queryClient.invalidateQueries({
+            // Await the refetch before dropping the streamed text. Clearing it
+            // first leaves a gap in which the finished answer is on screen
+            // nowhere: no longer streaming, not yet fetched.
+            await queryClient.invalidateQueries({
               queryKey: ['messages', targetConversationId],
             })
             void queryClient.invalidateQueries({ queryKey: ['conversations'] })
