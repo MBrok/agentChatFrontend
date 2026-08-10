@@ -1,0 +1,32 @@
+# Fallback: run without a database server at all.
+#
+#   java -jar chatfrontend.jar --spring.profiles.active=memory
+#   mvn spring-boot:run -Dspring-boot.run.profiles=memory
+#
+# Everything is gone when the process exits — conversations, MCP servers, local
+# agents, the model base configuration. This is for a demo, a first look, or
+# working while Postgres is unreachable; it is not a deployment mode.
+#
+# The model itself is still remote: this changes where data is stored, not
+# where inference happens. A LiteLLM key is still required per turn.
+spring:
+  datasource:
+    # PostgreSQL compatibility mode so the JSON and boolean handling lines up
+    # with the real engine. DB_CLOSE_DELAY keeps the database alive between
+    # connections, without which the schema would vanish under the pool.
+    #
+    # NON_KEYWORDS: `key` and `value` are reserved in H2 but not in Postgres,
+    # and both are column names here. Un-reserving them beats quoting the
+    # columns, which would also force every Hibernate-generated query to quote
+    # them and make them case-sensitive.
+    url: jdbc:h2:mem:chatfrontend;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;NON_KEYWORDS=KEY,VALUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ''
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+
+logging:
+  level:
+    de.brodb.chatfrontend: DEBUG

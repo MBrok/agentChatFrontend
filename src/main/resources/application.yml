@@ -47,7 +47,10 @@ spring:
 
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    # {vendor} resolves to postgresql or h2. The schema is Postgres-specific
+    # (jsonb, bytea, timestamptz), so the fallback engine needs its own set
+    # rather than a compatibility mode.
+    locations: classpath:db/migration/{vendor}
 
   mvc:
     async:

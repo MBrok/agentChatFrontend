@@ -101,18 +101,26 @@ public class AppSettingsService {
                 parseDouble(values.get(TEMPERATURE), seed.temperature()));
     }
 
+    /**
+     * Update-then-insert rather than {@code ON CONFLICT}: that syntax is
+     * Postgres-only, and this has to work on H2 too. There is a single writer
+     * behind a transaction, so the read-modify-write window is not a concern.
+     */
     private void put(String key, String value) {
-        jdbc.update("""
-                insert into app_setting (key, value, updated_at) values (?, ?, now())
-                on conflict (key) do update set value = excluded.value, updated_at = now()
-                """, key, value);
+        int updated = jdbc.update(
+                "update app_setting set value = ?, updated_at = current_timestamp where key = ?",
+                value, key);
+        if (updated == 0) {
+            jdbc.update("insert into app_setting (key, value) values (?, ?)", key, value);
+        }
     }
 
     private void putIfAbsent(String key, String value) {
-        jdbc.update("""
-                insert into app_setting (key, value) values (?, ?)
-                on conflict (key) do nothing
-                """, key, value);
+        Integer existing = jdbc.queryForObject(
+                "select count(*) from app_setting where key = ?", Integer.class, key);
+        if (existing == null || existing == 0) {
+            jdbc.update("insert into app_setting (key, value) values (?, ?)", key, value);
+        }
     }
 
     private static String blankToFallback(String value, String fallback) {

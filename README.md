@@ -105,6 +105,27 @@ cd frontend && npm install && npm run dev   # SPA on :5173
 
 Open <http://localhost:5173>.
 
+**Without a database server** — H2 in memory, for a demo or when Postgres is
+unreachable:
+
+```bash
+java -jar target/chatfrontend-0.1.0-SNAPSHOT.jar --spring.profiles.active=memory
+mvn spring-boot:run -Dspring-boot.run.profiles=memory   # dev
+```
+
+Everything is gone when the process exits. The model is still remote — this changes
+where data is stored, not where inference happens, so a LiteLLM key is still needed.
+
+The schema is Postgres-specific (`jsonb`, `bytea`, `timestamptz`), so Flyway runs
+vendor-specific migrations from `db/migration/{vendor}`: `postgresql/` and `h2/` hold
+the same tables with different types. **They are kept in step by hand** — that
+divergence is the standing cost of two engines, and the reason this is a fallback
+rather than an equal option.
+
+Two things bite on H2 specifically: `key` and `value` are reserved words there but not
+in Postgres, so the URL sets `NON_KEYWORDS=KEY,VALUE`; and `ON CONFLICT` does not
+exist, so `AppSettingsService` upserts by update-then-insert.
+
 **Packaged** — one jar serving both:
 
 ```bash
