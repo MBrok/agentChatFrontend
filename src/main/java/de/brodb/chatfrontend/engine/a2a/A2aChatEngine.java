@@ -24,7 +24,10 @@ import de.brodb.chatfrontend.engine.ChatEngine;
 import de.brodb.chatfrontend.engine.ChatEvent;
 import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.engine.ChatTurn;
+import de.brodb.chatfrontend.persistence.ArtifactEntity;
+import de.brodb.chatfrontend.persistence.ArtifactRepository;
 import de.brodb.chatfrontend.persistence.ConversationRepository;
+import org.springframework.transaction.support.TransactionTemplate;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
 
@@ -42,10 +45,15 @@ public class A2aChatEngine implements ChatEngine {
 
     private final A2aAgentService agentService;
     private final ConversationRepository conversations;
+    private final ArtifactRepository artifacts;
+    private final TransactionTemplate transactionTemplate;
 
-    public A2aChatEngine(A2aAgentService agentService, ConversationRepository conversations) {
+    public A2aChatEngine(A2aAgentService agentService, ConversationRepository conversations,
+                         ArtifactRepository artifacts, TransactionTemplate transactionTemplate) {
         this.agentService = agentService;
         this.conversations = conversations;
+        this.artifacts = artifacts;
+        this.transactionTemplate = transactionTemplate;
     }
 
     @Override
@@ -82,7 +90,7 @@ public class A2aChatEngine implements ChatEngine {
                         // Without a transport the client compiles but cannot
                         // reach anything.
                         .withTransport(JSONRPCTransport.class, new JSONRPCTransportConfigBuilder())
-                        .addConsumer((event, ignored) -> map(event, emitter, lastTask))
+                        .addConsumer((event, ignored) -> map(event, emitter, lastTask, turn.conversationId()))
                         .streamingErrorHandler(error -> {
                             log.warn("A2A stream failed for agent {}", agent.getName(), error);
                             emitter.next(new ChatEvent.Failure("a2a_stream", describe(error)));
@@ -112,22 +120,26 @@ public class A2aChatEngine implements ChatEngine {
 
     /** Maps one A2A client event onto the shared protocol. */
     private void map(ClientEvent event, FluxSink<ChatEvent> emitter,
-                     AtomicReference<Task> lastTask) {
+                     AtomicReference<Task> lastTask, UUID conversationId) {
         switch (event) {
             case MessageEvent messageEvent -> emitText(messageEvent.getMessage(), emitter);
             case TaskEvent taskEvent -> {
                 lastTask.set(taskEvent.getTask());
-                emitTask(taskEvent.getTask(), emitter);
+                emitTask(taskEvent.getTask(), emitter, conversationId);
             }
             case TaskUpdateEvent updateEvent -> {
                 lastTask.set(updateEvent.getTask());
-                emitTask(updateEvent.getTask(), emitter);
+                emitTask(updateEvent.getTask(), emitter, conversationId);
             }
             default -> log.debug("Ignoring unmapped A2A event {}", event.getClass().getSimpleName());
         }
     }
 
     private void emitTask(Task task, FluxSink<ChatEvent> emitter) {
+        emitTask(task, emitter, null);
+    }
+
+    private void emitTask(Task task, FluxSink<ChatEvent> emitter, UUID conversationId) {
         if (task == null) {
             return;
         }
@@ -136,20 +148,28 @@ public class A2aChatEngine implements ChatEngine {
         }
         if (task.artifacts() != null) {
             for (var artifact : task.artifacts()) {
-                // href stays null: artifact storage is not built yet, and a
-                // link that 404s is worse than no link. The content is still
-                // surfaced as text below, so nothing is lost.
-                emitter.next(new ChatEvent.Artifact(
-                        artifact.artifactId(),
-                        artifact.name() == null ? artifact.artifactId() : artifact.name(),
-                        "text/plain",
-                        null));
-                // Artifact parts often carry the answer itself, so they are also
-                // surfaced as text rather than only as a download chip.
-                artifact.parts().stream()
+                String name = artifact.name() == null ? artifact.artifactId() : artifact.name();
+                String text = artifact.parts().stream()
                         .filter(TextPart.class::isInstance)
                         .map(TextPart.class::cast)
-                        .forEach(part -> emitter.next(new ChatEvent.TextDelta(part.text())));
+                        .map(TextPart::text)
+                        .collect(java.util.stream.Collectors.joining());
+
+                // Stored so the chip has something to link to. Without this the
+                // artifact existed only for the length of the stream.
+                UUID stored = conversationId == null ? null : store(conversationId, name, text);
+
+                emitter.next(new ChatEvent.Artifact(
+                        stored == null ? artifact.artifactId() : stored.toString(),
+                        name,
+                        "text/plain",
+                        stored == null ? null : "/api/artifacts/" + stored));
+
+                // Also surfaced as text: an artifact often carries the answer
+                // itself, and a download chip alone would hide it.
+                if (!text.isEmpty()) {
+                    emitter.next(new ChatEvent.TextDelta(text));
+                }
             }
         }
         if (task.status() != null && task.status().message() != null) {
@@ -165,6 +185,18 @@ public class A2aChatEngine implements ChatEngine {
                 .filter(TextPart.class::isInstance)
                 .map(TextPart.class::cast)
                 .forEach(part -> emitter.next(new ChatEvent.TextDelta(part.text())));
+    }
+
+    /** Own transaction: this runs on the streaming thread, outside any. */
+    private UUID store(UUID conversationId, String name, String text) {
+        try {
+            return transactionTemplate.execute(status -> artifacts.save(new ArtifactEntity(
+                    conversationId, name, "text/plain",
+                    text.getBytes(java.nio.charset.StandardCharsets.UTF_8))).getId());
+        } catch (RuntimeException e) {
+            log.warn("Could not store artifact {}", name, e);
+            return null;
+        }
     }
 
     private void persistTaskIds(UUID conversationId, Task task) {
