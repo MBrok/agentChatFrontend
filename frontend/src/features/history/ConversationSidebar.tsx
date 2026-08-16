@@ -109,6 +109,9 @@ export function ConversationSidebar({
         <NavLink to="/settings/models" className="settings-link" title="Lokale Agenten">
           <span>Lokale Agenten</span>
         </NavLink>
+        <NavLink to="/settings/agents" className="settings-link" title="Remote-Agenten">
+          <span>Remote-Agenten</span>
+        </NavLink>
         <NavLink to="/settings/mcp" className="settings-link" title="MCP-Server">
           <span>MCP-Server</span>
         </NavLink>

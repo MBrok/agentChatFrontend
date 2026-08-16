@@ -7,6 +7,7 @@ export interface ConversationSummary {
   title: string | null
   mode: ChatMode
   modelProfileId: string | null
+  a2aAgentId: string | null
   updatedAt: string
 }
 
