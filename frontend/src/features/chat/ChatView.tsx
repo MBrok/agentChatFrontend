@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
-import { listMessages } from '../../api/chat'
+import { useNavigate, useParams } from 'react-router-dom'
+import { getConversation, listMessages } from '../../api/chat'
+import { ApiError } from '../../api/client'
 import { useModelKey } from '../auth/ModelKeyContext'
 import { ModelKeyPrompt } from '../auth/ModelKeyPrompt'
 import { ModelProfilePicker } from './ModelProfilePicker'
@@ -10,8 +11,26 @@ import { useTurnStream } from './useTurnStream'
 
 export function ChatView() {
   const { id: conversationId } = useParams()
+  const navigate = useNavigate()
   const [draft, setDraft] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
+
+  // The message list answers 200 with [] for a conversation that no longer
+  // exists, so a stale URL looks like an empty chat until the send fails with a
+  // 404. Asking for the conversation itself is what actually detects it —
+  // routine in the memory profile, where a restart empties the database.
+  const { error: conversationError } = useQuery({
+    queryKey: ['conversation', conversationId],
+    queryFn: ({ signal }) => getConversation(conversationId!, signal),
+    enabled: Boolean(conversationId),
+    retry: false,
+  })
+
+  useEffect(() => {
+    if (conversationError instanceof ApiError && conversationError.status === 404) {
+      navigate('/', { replace: true })
+    }
+  }, [conversationError, navigate])
 
   const { data: messages } = useQuery({
     queryKey: ['messages', conversationId],
