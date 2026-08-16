@@ -388,6 +388,40 @@ button {
   }
 }
 
+.msg-text.thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.8rem 1rem;
+}
+
+.thinking .dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: thinking 1.3s ease-in-out infinite;
+}
+
+.thinking .dot:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.thinking .dot:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes thinking {
+  0%, 60%, 100% {
+    opacity: 0.28;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-0.15rem);
+  }
+}
+
 /* ------------------------------------------------------------ composer --- */
 
 .composer {

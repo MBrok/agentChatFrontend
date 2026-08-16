@@ -20,7 +20,7 @@ export function ChatView() {
   })
 
   const { key: modelKey } = useModelKey()
-  const { streamingText, status, error, usage, toolCalls, send, cancel } =
+  const { streamingText, status, error, usage, toolCalls, pendingUserText, send, cancel } =
     useTurnStream(conversationId)
 
   useEffect(() => {
@@ -72,16 +72,31 @@ export function ChatView() {
           </article>
         ))}
 
+        {pendingUserText !== null && (
+          <article className="msg user">
+            <div className="msg-text">{pendingUserText}</div>
+          </article>
+        )}
+
         {streaming && (
           <article className="msg assistant">
-            <div className="msg-role">Assistent</div>
             {toolCalls.map((call) => (
               <ToolCallCard key={call.id} call={call} />
             ))}
-            <div className="msg-text">
-              {streamingText}
-              <span className="cursor" aria-hidden="true" />
-            </div>
+            {streamingText === '' ? (
+              // Nothing has arrived yet. A silent gap reads as a hang, so the
+              // wait gets its own shape rather than an empty bubble.
+              <div className="msg-text thinking" aria-label="Agent denkt nach">
+                <span className="dot" />
+                <span className="dot" />
+                <span className="dot" />
+              </div>
+            ) : (
+              <div className="msg-text">
+                {streamingText}
+                <span className="cursor" aria-hidden="true" />
+              </div>
+            )}
           </article>
         )}
 

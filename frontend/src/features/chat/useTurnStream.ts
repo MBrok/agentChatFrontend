@@ -30,6 +30,10 @@ export function useTurnStream(conversationId: string | undefined) {
   const [error, setError] = useState<string | null>(null)
   const [usage, setUsage] = useState<Usage | null>(null)
   const [toolCalls, setToolCalls] = useState<ToolCall[]>([])
+  // Shown straight away so the chat reacts to the send, rather than sitting
+  // still until the model is finished. Replaced by the persisted row as soon as
+  // the refetch below lands.
+  const [pendingUserText, setPendingUserText] = useState<string | null>(null)
 
   const bufferRef = useRef('')
   const frameRef = useRef<number | null>(null)
@@ -126,11 +130,17 @@ export function useTurnStream(conversationId: string | undefined) {
       setToolCalls([])
       bufferRef.current = ''
       setStreamingText('')
+      setPendingUserText(text)
       setStatus('streaming')
 
       try {
         const accepted = await startTurn(targetConversationId, text, modelKey)
         turnIdRef.current = accepted.turnId
+
+        // The user message is written before the turn id comes back, so it can
+        // be fetched now instead of waiting for the whole answer.
+        await queryClient.invalidateQueries({ queryKey: ['messages', targetConversationId] })
+        setPendingUserText(null)
 
         closeRef.current = openTurnStream(accepted.turnId, {
           onEvent: handleEvent,
@@ -155,6 +165,7 @@ export function useTurnStream(conversationId: string | undefined) {
         })
       } catch (e) {
         setStatus('error')
+        setPendingUserText(null)
         setError(e instanceof Error ? e.message : String(e))
         // The key was missing or rejected. Drop it so the prompt comes back
         // rather than leaving the user retrying with a key that cannot work.
@@ -177,5 +188,5 @@ export function useTurnStream(conversationId: string | undefined) {
     }
   }, [])
 
-  return { streamingText, status, error, usage, toolCalls, send, cancel }
+  return { streamingText, status, error, usage, toolCalls, pendingUserText, send, cancel }
 }
