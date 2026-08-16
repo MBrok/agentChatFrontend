@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, useNavigate, useParams } from 'react-router-dom'
 import { createConversation, deleteConversation, listConversations } from '../../api/chat'
+import { listModelProfiles } from '../../api/profiles'
 
 export function ConversationSidebar({
   collapsed,
@@ -16,6 +17,14 @@ export function ConversationSidebar({
   const { data: conversations, isPending } = useQuery({
     queryKey: ['conversations'],
     queryFn: ({ signal }) => listConversations(signal),
+  })
+
+  // The list used to show the engine mode, which stays DIRECT whichever local
+  // agent is picked — it read as stale state. The agent is what the user chose,
+  // so that is what belongs here.
+  const { data: profiles } = useQuery({
+    queryKey: ['model-profiles'],
+    queryFn: ({ signal }) => listModelProfiles(signal),
   })
 
   const create = useMutation({
@@ -75,7 +84,12 @@ export function ConversationSidebar({
                 className={({ isActive }) => (isActive ? 'conv active' : 'conv')}
               >
                 <span className="conv-title">{conversation.title ?? 'Ohne Titel'}</span>
-                <span className="conv-meta">{conversation.mode}</span>
+                <span className="conv-meta">
+                  {conversation.mode === 'A2A'
+                    ? 'Remote-Agent'
+                    : (profiles?.find((p) => p.id === conversation.modelProfileId)?.name ??
+                      'Standard')}
+                </span>
               </NavLink>
               <button
                 type="button"

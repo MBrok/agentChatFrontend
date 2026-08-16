@@ -20,6 +20,10 @@ export function ModelProfilePicker({ conversationId }: { conversationId: string 
     mutationFn: (profileId: string | null) => setConversationProfile(conversationId, profileId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['conversation', conversationId] })
+      // The sidebar shows the chosen agent, so it has to refetch too — without
+      // this the list keeps showing the previous one until something else
+      // happens to invalidate it.
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] })
     },
   })
 
