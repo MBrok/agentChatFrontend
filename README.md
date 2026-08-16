@@ -4,18 +4,20 @@ AI chat app with chat history, runtime-configurable MCP servers, and two operati
 modes (direct agent loop / A2A delegation). See [PLAN.md](PLAN.md) for the design and
 the phased build order.
 
-**Status: direct path complete** — model profiles carry the system prompt, model,
-temperature and max tokens; a conversation picks one, and MCP tools run per turn.
+**Status: both paths work end to end.**
 
-Older status, still true: **phase 4 backend complete** — A2A delegation works end to end on the server
-side: agents are stored with cached cards, a conversation switches between direct and
-A2A mode, and remote events map onto the same `ChatEvent` protocol.
+*Direct* — an agent carries a system prompt, model settings and its MCP tools; a
+conversation picks one at the start and it is then fixed. Tool calls stream as events
+and render as cards.
 
-Two pieces of phase 4 are **deliberately not built yet**, and both are visible:
-the A2A user interface (agent settings, mode switch, artifact chips — the API is
-there, the UI is not), and artifact *storage*. Artifact content is surfaced as text
-and announced as an `artifact` event, but with a null `href`: there is nothing to
-download from yet, and a link that 404s would be worse than no link.
+*A2A* — a conversation can delegate to a remote agent instead. Its task status,
+artifacts and text map onto the same event protocol, artifacts are stored and
+downloadable. Verified against a real counterpart (see below), not only against
+failure paths.
+
+Configuration lives in the database, not in files: model defaults, MCP servers, local
+agents and remote agents are all editable at runtime.
+
 
 ## Requirements
 
@@ -138,6 +140,33 @@ Open <http://localhost:8080>.
 `-DskipFrontend` skips the Node download and npm build, which is what you want for
 the backend inner loop.
 
+## Development helpers
+
+Two local processes back the things this app talks to. Neither is needed to start it,
+but without them the tool and A2A paths have nothing to reach.
+
+```bash
+# MCP server with 13 example tools, on :3001
+npx -y @modelcontextprotocol/server-everything streamableHttp
+
+# A2A agent, on :9999 — standard library only, no SDK
+python3 tools/a2a-stub-agent.py
+```
+
+Then fill the app with something to look at:
+
+```bash
+tools/seed-examples.sh          # MCP server, three local agents, the stub agent
+```
+
+The seed script is safe to re-run: anything that already exists answers 409 and is
+skipped. It matters most under the `memory` profile, where every restart empties the
+database.
+
+`tools/a2a-stub-agent.py` is also the only place the A2A wire format is written down
+in a form that actually works — see its comments before writing anything against
+a2a-java.
+
 ## Layout
 
 ```
@@ -159,6 +188,20 @@ Schema is owned by Flyway; Hibernate runs with `ddl-auto: validate` and never wr
 DDL.
 
 ## Notes for the next phase
+
+- **a2a-java's wire format is not the A2A specification's.** The card declares
+  `supportedInterfaces` (not `interfaces`) with `protocolBinding` (not `transport`);
+  the client calls `SendMessage`, not `message/send`; and the types are
+  protobuf-derived, so responses carry their variant as a field name rather than a
+  `kind` discriminator, enums are spelled out (`TASK_STATE_COMPLETED`), and a text
+  part is `{"text": …}`. All five are encoded in `tools/a2a-stub-agent.py`.
+- **`client.sendMessage` takes its own consumer list, and an empty one wins.**
+  Passing `List.of()` silently discards every response even though a consumer is
+  registered on the builder — the turn ends with no text and no error.
+- **The agent is fixed once a conversation has messages.** Enforced in the service
+  with a 409, not just hidden in the UI: its prompt and tools shaped the history.
+- **Tools belong to the agent, not the conversation.** `model_profile_mcp_server` is
+  the live join table; `conversation_mcp_server` was dropped in V5.
 
 - **The A2A client needs an explicit transport.** `a2a-java-sdk-client` alone
   compiles and cannot reach anything; pair it with
