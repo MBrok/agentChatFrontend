@@ -86,18 +86,25 @@ public class A2aChatEngine implements ChatEngine {
                 // token stream arrives.
                 var lastTask = new AtomicReference<Task>();
 
+                java.util.function.BiConsumer<ClientEvent, org.a2aproject.sdk.spec.AgentCard>
+                        consumer = (event, ignored) ->
+                                map(event, emitter, lastTask, turn.conversationId());
+
                 var client = Client.builder(card)
                         // Without a transport the client compiles but cannot
                         // reach anything.
                         .withTransport(JSONRPCTransport.class, new JSONRPCTransportConfigBuilder())
-                        .addConsumer((event, ignored) -> map(event, emitter, lastTask, turn.conversationId()))
+                        .addConsumer(consumer)
                         .streamingErrorHandler(error -> {
                             log.warn("A2A stream failed for agent {}", agent.getName(), error);
                             emitter.next(new ChatEvent.Failure("a2a_stream", describe(error)));
                         })
                         .build();
 
-                client.sendMessage(A2A.toUserMessage(turn.userText()), List.of(), null, null);
+                // The consumer has to be passed here as well: an empty list
+                // overrides the one registered on the builder, and the response
+                // is then silently dropped.
+                client.sendMessage(A2A.toUserMessage(turn.userText()), List.of(consumer), null, null);
 
                 // Follow-up turns continue the same task instead of starting a
                 // new one; this is what makes A2A conversations feel continuous.

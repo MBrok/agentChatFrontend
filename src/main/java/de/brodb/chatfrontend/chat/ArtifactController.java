@@ -43,7 +43,7 @@ public class ArtifactController {
                 // and rendering it in the app's own origin would hand it the
                 // session it has no business with.
                 .header("Content-Disposition",
-                        ContentDisposition.attachment().filename(artifact.getName()).toString())
+                        ContentDisposition.attachment().filename(artifact.getName()).build().toString())
                 .contentLength(artifact.getBytes().length)
                 .body(new ByteArrayResource(artifact.getBytes()));
     }
