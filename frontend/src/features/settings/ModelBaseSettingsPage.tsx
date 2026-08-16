@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import { apiGet, apiSend } from '../../api/client'
 
 interface ModelBaseConfig {
@@ -62,9 +61,6 @@ export function ModelBaseSettingsPage() {
             sofort, ein Neustart ist nicht nötig.
           </p>
         </div>
-        <Link to="/" className="secondary-link">
-          ← Zum Chat
-        </Link>
       </header>
 
       {isPending && <p className="muted">Lade…</p>}

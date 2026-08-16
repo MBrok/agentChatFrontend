@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import {
   createModelProfile,
   deleteModelProfile,
@@ -46,9 +45,6 @@ export function ModelProfilePage() {
             Unterhaltung ohne Agenten läuft auf den Standardwerten.
           </p>
         </div>
-        <Link to="/" className="secondary-link">
-          ← Zum Chat
-        </Link>
       </header>
 
       {isPending && <p className="muted">Lade…</p>}

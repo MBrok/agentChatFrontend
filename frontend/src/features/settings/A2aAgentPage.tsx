@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import {
   createA2aAgent,
   deleteA2aAgent,
@@ -58,9 +57,6 @@ export function A2aAgentPage() {
             eigenen Werkzeuge mit — hier läuft dann kein lokaler Modellaufruf mehr.
           </p>
         </div>
-        <Link to="/" className="secondary-link">
-          ← Zum Chat
-        </Link>
       </header>
 
       {isPending && <p className="muted">Lade…</p>}
