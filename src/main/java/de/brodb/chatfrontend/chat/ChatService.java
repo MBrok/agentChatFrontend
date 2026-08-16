@@ -24,6 +24,7 @@ import de.brodb.chatfrontend.engine.ModelCredential;
 import de.brodb.chatfrontend.persistence.ConversationEntity;
 import de.brodb.chatfrontend.persistence.ConversationRepository;
 import de.brodb.chatfrontend.profiles.ModelProfileService;
+import de.brodb.chatfrontend.session.UserSession;
 import de.brodb.chatfrontend.persistence.MessageEntity;
 import de.brodb.chatfrontend.persistence.MessageRepository;
 import de.brodb.chatfrontend.persistence.MessageRole;
@@ -191,12 +192,18 @@ public class ChatService {
      * and returns immediately. The caller gets a turn id to stream from; the
      * turn itself outlives this request.
      */
-    public TurnRegistry.Turn startTurn(UUID conversationId, String userText, ModelCredential credential) {
+    public TurnRegistry.Turn startTurn(UUID conversationId, String userText,
+                                       ModelCredential credential, UserSession session) {
         var conversation = getConversation(conversationId);
 
         transactionTemplate.executeWithoutResult(status -> {
             int seq = messages.nextSeq(conversationId);
             messages.save(new MessageEntity(conversationId, seq, MessageRole.USER, userText));
+            // Pinned on the first turn only: later turns under a different
+            // identity do not relabel what was already answered.
+            if (seq == 0 && session != null) {
+                conversation.setUserType(session.userType());
+            }
             if (conversation.getTitle() == null || conversation.getTitle().isBlank()) {
                 conversation.setTitle(deriveTitle(userText));
             }
@@ -223,7 +230,8 @@ public class ChatService {
 
         var subscription = engine.stream(
                         new ChatTurn(turn.id(), conversationId, userText, credential, serverIds,
-                                conversation.getModelProfileId()))
+                                conversation.getModelProfileId(),
+                                session == null ? null : session.bearerToken()))
                 .subscribeOn(Schedulers.fromExecutorService(turnExecutor))
                 .doOnNext(event -> {
                     try {

@@ -51,7 +51,7 @@ class ChatServiceIntegrationTest {
         conversationId = chatService.createConversation(null).getId();
 
         List<ChatEvent> received = new CopyOnWriteArrayList<>();
-        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo", modelKey.require());
+        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo", modelKey.require(), null);
         turn.events().subscribe(received::add);
 
         Awaitility.await()
@@ -84,7 +84,7 @@ class ChatServiceIntegrationTest {
         conversationId = chatService.createConversation(null).getId();
         assertThat(chatService.getConversation(conversationId).getTitle()).isNull();
 
-        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo", modelKey.require());
+        var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo", modelKey.require(), null);
 
         assertThat(chatService.getConversation(conversationId).getTitle())
                 .isEqualTo("Antworte mit genau einem Wort: Hallo");
@@ -97,7 +97,7 @@ class ChatServiceIntegrationTest {
     void deletingAConversationAlsoClearsItsChatMemory() {
         conversationId = chatService.createConversation(null).getId();
         var turn = chatService.startTurn(conversationId, "Antworte mit genau einem Wort: Hallo",
-                modelKey.require());
+                modelKey.require(), null);
 
         Awaitility.await()
                 .atMost(Duration.ofSeconds(90))
@@ -116,7 +116,7 @@ class ChatServiceIntegrationTest {
     @Test
     void deletingAConversationMidTurnDoesNotBlowUp() {
         var doomed = chatService.createConversation(null).getId();
-        chatService.startTurn(doomed, "Zaehle langsam von 1 bis 200, je Zahl eine Zeile.", modelKey.require());
+        chatService.startTurn(doomed, "Zaehle langsam von 1 bis 200, je Zahl eine Zeile.", modelKey.require(), null);
 
         // Deliberately deleted while the model is still streaming. Without
         // cancelling the turn first this fails on message_conversation_id_fkey

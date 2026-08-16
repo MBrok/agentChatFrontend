@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import de.brodb.chatfrontend.engine.ChatMode;
+import de.brodb.chatfrontend.session.UserType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -40,6 +41,15 @@ public class ConversationEntity {
 
     @Column(name = "a2a_context_id")
     private String a2aContextId;
+
+    /**
+     * Pinned on the first turn, never changed: the answers already given were
+     * produced under this identity. Null means the conversation started
+     * anonymously, which is a state rather than a missing value.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "user_type")
+    private UserType userType;
 
     @Column(nullable = false)
     private boolean archived;
@@ -118,6 +128,14 @@ public class ConversationEntity {
 
     public void setA2aContextId(String a2aContextId) {
         this.a2aContextId = a2aContextId;
+    }
+
+    public UserType getUserType() {
+        return userType;
+    }
+
+    public void setUserType(UserType userType) {
+        this.userType = userType;
     }
 
     public boolean isArchived() {

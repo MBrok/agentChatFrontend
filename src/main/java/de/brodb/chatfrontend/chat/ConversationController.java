@@ -28,6 +28,8 @@ import de.brodb.chatfrontend.chat.ChatDtos.RenameConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.TurnAccepted;
 import de.brodb.chatfrontend.common.MissingCredentialException;
 import de.brodb.chatfrontend.engine.ModelCredential;
+import de.brodb.chatfrontend.session.SessionController;
+import de.brodb.chatfrontend.session.SessionRegistry;
 import de.brodb.chatfrontend.persistence.MessageEntity;
 import de.brodb.chatfrontend.persistence.ToolInvocationEntity;
 import jakarta.validation.Valid;
@@ -44,9 +46,11 @@ public class ConversationController {
     public static final String MODEL_KEY_HEADER = "X-LiteLLM-Key";
 
     private final ChatService chatService;
+    private final SessionRegistry sessions;
 
-    ConversationController(ChatService chatService) {
+    ConversationController(ChatService chatService, SessionRegistry sessions) {
         this.chatService = chatService;
+        this.sessions = sessions;
     }
 
     @GetMapping
@@ -121,11 +125,16 @@ public class ConversationController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public TurnAccepted startTurn(@PathVariable UUID id,
                                   @RequestBody @Valid CreateTurnRequest request,
-                                  @RequestHeader(name = MODEL_KEY_HEADER, required = false) String apiKey) {
+                                  @RequestHeader(name = MODEL_KEY_HEADER, required = false) String apiKey,
+                                  @RequestHeader(name = SessionController.SESSION_HEADER,
+                                          required = false) String sessionId) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new MissingCredentialException();
         }
-        var turn = chatService.startTurn(id, request.text(), new ModelCredential(apiKey));
+        // No session is not an error: that is the anonymous case, and it simply
+        // means no Authorization header reaches agents and tools.
+        var session = sessions.find(sessionId).orElse(null);
+        var turn = chatService.startTurn(id, request.text(), new ModelCredential(apiKey), session);
         return new TurnAccepted(turn.id(), turn.conversationId());
     }
 }

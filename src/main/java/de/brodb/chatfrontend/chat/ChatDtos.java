@@ -19,11 +19,12 @@ public final class ChatDtos {
     }
 
     public record ConversationSummary(UUID id, String title, ChatMode mode, UUID modelProfileId,
+                                      de.brodb.chatfrontend.session.UserType userType,
                                       Instant updatedAt) {
 
         static ConversationSummary of(ConversationEntity entity) {
             return new ConversationSummary(entity.getId(), entity.getTitle(), entity.getMode(),
-                    entity.getModelProfileId(), entity.getUpdatedAt());
+                    entity.getModelProfileId(), entity.getUserType(), entity.getUpdatedAt());
         }
     }
 

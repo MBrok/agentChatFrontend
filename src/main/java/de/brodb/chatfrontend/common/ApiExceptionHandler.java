@@ -56,6 +56,12 @@ public class ApiExceptionHandler {
                         : "Die Änderung verletzt eine Datenbank-Bedingung.");
     }
 
+    @ExceptionHandler(de.brodb.chatfrontend.session.SessionTokenFactory.InvalidCredentialsException.class)
+    public ResponseEntity<Map<String, Object>> invalidCredentials(
+            de.brodb.chatfrontend.session.SessionTokenFactory.InvalidCredentialsException e) {
+        return body(HttpStatus.UNAUTHORIZED, "invalid_credentials", e.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException e) {
         var first = e.getBindingResult().getFieldErrors().stream().findFirst();
