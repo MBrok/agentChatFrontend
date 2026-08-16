@@ -2,7 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, useNavigate, useParams } from 'react-router-dom'
 import { createConversation, deleteConversation, listConversations } from '../../api/chat'
 
-export function ConversationSidebar() {
+export function ConversationSidebar({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { id: activeId } = useParams()
@@ -32,13 +38,28 @@ export function ConversationSidebar() {
 
   return (
     <aside className="sidebar">
+      <div className="sidebar-top">
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onToggle}
+          aria-label={collapsed ? 'Menü ausklappen' : 'Menü einklappen'}
+          title={collapsed ? 'Menü ausklappen' : 'Menü einklappen'}
+        >
+          <span aria-hidden="true">{collapsed ? '›' : '‹'}</span>
+        </button>
+        {!collapsed && <span className="wordmark">ChatFrontend</span>}
+      </div>
+
       <button
         type="button"
         className="new-chat"
         onClick={() => create.mutate()}
         disabled={create.isPending}
+        title="Neue Unterhaltung"
       >
-        + Neue Unterhaltung
+        <span className="new-chat-plus" aria-hidden="true">+</span>
+        <span className="new-chat-label">Neue Unterhaltung</span>
       </button>
 
       <nav>
@@ -71,11 +92,11 @@ export function ConversationSidebar() {
       </nav>
 
       <footer className="sidebar-footer">
-        <NavLink to="/settings/models" className="settings-link">
-          Lokale Agenten
+        <NavLink to="/settings/models" className="settings-link" title="Lokale Agenten">
+          <span>Lokale Agenten</span>
         </NavLink>
-        <NavLink to="/settings/mcp" className="settings-link">
-          MCP-Server
+        <NavLink to="/settings/mcp" className="settings-link" title="MCP-Server">
+          <span>MCP-Server</span>
         </NavLink>
       </footer>
     </aside>
