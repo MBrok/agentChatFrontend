@@ -109,7 +109,8 @@ where data is stored, not where inference happens, so a LiteLLM key is still nee
 
 The schema is Postgres-specific (`jsonb`, `bytea`, `timestamptz`), so Flyway runs
 vendor-specific migrations from `db/migration/{vendor}`: `postgresql/` and `h2/` hold
-the same tables with different types. **They are kept in step by hand** — that
+the same tables with different types. They are kept in step by hand, but not on trust: `MigrationsInStepTest` fails the
+build if one engine is missing a version, or if the numbering has a gap. That
 divergence is the standing cost of two engines, and the reason this is a fallback
 rather than an equal option.
 
