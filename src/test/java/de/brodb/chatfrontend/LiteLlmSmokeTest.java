@@ -19,7 +19,7 @@ import de.brodb.chatfrontend.engine.direct.ChatClientFactory;
  * tool calling (phase 3).
  *
  * <p>Hits the real LiteLLM instance, so it needs a model key and a reachable
- * {@code spark-3182}. When the model or the proxy changes, this is the test that
+ * {@code the configured LiteLLM host}. When the model or the proxy changes, this is the test that
  * tells you what broke.
  */
 @SpringBootTest

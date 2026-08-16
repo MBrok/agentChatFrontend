@@ -29,35 +29,24 @@ agents and remote agents are all editable at runtime.
 
 ## Configuration
 
-The datasource defaults in `src/main/resources/application.yml` point at the shared
-dev database. Every field is overridable by environment variable:
+Nothing deployment-specific is tracked. `application.yml` carries placeholders
+pointing at localhost; real hostnames and credentials belong in `.env`, which is
+gitignored.
 
-| Variable | Default |
+```bash
+cp .env.example .env    # then fill it in
+```
+
+Spring imports it via `spring.config.import`, so no shell export or extra tooling is
+involved. It is optional — without it the app starts against localhost.
+
+| Variable | What it is |
 |---|---|
-| `DB_HOST` | `spark-3182` |
-| `DB_PORT` | `5432` |
-| `DB_NAME` | `chat-frontend-test` |
-| `DB_USER` | `chat-frontend-test` |
-| `DB_PASSWORD` | `chat-frontend-test` |
-| `LITELLM_BASE_URL` | `http://spark-3182:4000` — seed only, see below |
-| `LLM_MODEL` | `gemma-4-31B-it` — seed only, see below |
-| `APP_SECRET_KEY` | none — required only to store MCP server headers |
+| `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `DB_PASSWORD` | Postgres; unused under the `memory` profile |
+| `LITELLM_BASE_URL` `LLM_MODEL` | seeds for the model base configuration, read only on first start |
+| `APP_SECRET_KEY` | encrypts MCP headers and remote-agent credentials |
+| `LITELLM_API_KEY` | tests only — the app itself has no configured model key |
 
-The default password is a throwaway for the shared test database. Anything real
-belongs in `DB_PASSWORD`, not in the file.
-
-### The model base configuration lives in the database
-
-Base URL, default model and default temperature are stored in `app_setting` and
-editable at runtime through `/api/settings/model`. Switching the served model is no
-longer a file edit and a restart.
-
-`LITELLM_BASE_URL` and `LLM_MODEL` are **seeds only**: written on first start when the
-row is absent, and never read again. That keeps them useful for provisioning a fresh
-deployment without making them the authority.
-
-Changing the base URL clears the cached chat clients — they are built against a URL,
-and a stale one keeps talking to the old endpoint.
 
 ### The model key is not configured
 
@@ -262,4 +251,4 @@ DDL.
   fine for a smoke test and will not stay fine. PLAN.md says H2, but the schema uses
   `jsonb`, `bytea` and Postgres-specific DDL that H2 will not accept, and
   Testcontainers needs Docker, which is not installed on this machine. Simplest path
-  is a second Postgres database on `spark-3182` plus a `test` profile.
+  is a second Postgres database on `db.example.internal` plus a `test` profile.

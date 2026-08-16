@@ -22,7 +22,7 @@ servers, and two operating modes:
 | A2A | `org.a2aproject.sdk:a2a-java-sdk-client` | Client side only; wired manually |
 | DB | PostgreSQL 16 + Flyway | H2 for tests |
 | Frontend | React 19 + TypeScript + Vite | TanStack Query, native `EventSource` |
-| Model | `gemma-4-31B-it` via LiteLLM | Self-hosted at `spark-3182:4000`; OpenAI-compatible, so Spring AI's OpenAI starter with an overridden `base-url` |
+| Model | `gemma-4-31B-it` via LiteLLM | Self-hosted at `llm.example.internal:4000`; OpenAI-compatible, so Spring AI's OpenAI starter with an overridden `base-url` |
 
 Single user, no authentication. Schema still carries an `owner` column from day one so
 adding auth later is additive rather than a migration.
@@ -35,7 +35,7 @@ rewrite.
 
 ### The model backend
 
-All inference goes through the self-hosted LiteLLM proxy at `spark-3182:4000`. There
+All inference goes through the self-hosted LiteLLM proxy at `llm.example.internal:4000`. There
 is no Anthropic path — `model_profile.provider` exists in the schema so one could be
 added later, but nothing reads it yet.
 

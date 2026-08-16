@@ -2,13 +2,18 @@ spring:
   application:
     name: chatfrontend
 
-  # Defaults point at the shared throwaway dev database. Every field is
-  # overridable by environment variable; real credentials belong in DB_PASSWORD,
-  # never in this file.
+  # Local, untracked overrides. Everything deployment-specific — hostnames,
+  # credentials — lives there and never in this file. Optional on purpose: the
+  # app starts without it, just pointing at localhost.
+  config:
+    import: optional:file:./.env[.properties]
+
+  # Placeholders only. Real hosts and credentials go in .env (see .env.example),
+  # which is not tracked.
   datasource:
-    url: jdbc:postgresql://${DB_HOST:spark-3182}:${DB_PORT:5432}/${DB_NAME:chat-frontend-test}
-    username: ${DB_USER:chat-frontend-test}
-    password: ${DB_PASSWORD:chat-frontend-test}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:chatfrontend}
+    username: ${DB_USER:chatfrontend}
+    password: ${DB_PASSWORD:}
 
   # Every OpenAI auto-configuration is switched off. They all read the API key
   # from a property and build their model at startup, and each one fails without
@@ -66,7 +71,7 @@ chatfrontend:
   model:
     # Deployment settings only. The API key is supplied by the caller per turn
     # and is deliberately not configurable here.
-    base-url: ${LITELLM_BASE_URL:http://spark-3182:4000}
+    base-url: ${LITELLM_BASE_URL:http://localhost:4000}
     name: ${LLM_MODEL:gemma-4-31B-it}
     temperature: 0.7
     timeout: 5m
