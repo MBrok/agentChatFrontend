@@ -572,6 +572,47 @@ additive. If you start with the MCP registry, you'll debug two unknowns at once.
 
 ---
 
+## 13. User sessions (planned)
+
+Two session types, Endkunde and Mitarbeiter, each becoming a Bearer token sent to
+agents and tools. Anonymous is a third state in which the header is simply absent.
+The first implementation makes the token `username + sha256(password)`; it will later
+be a JWT issued elsewhere, so the mechanism is abstract from the start:
+
+```java
+interface SessionTokenFactory {
+    Optional<String> bearerToken(UserSession session);   // empty = send no header
+}
+```
+
+Sessions live in memory only, so a restart forces everyone to sign in again — that is
+a requirement, not an accident of implementation. A conversation pins its user type on
+the first turn, alongside the agent it already pins.
+
+### The architecture question, settled
+
+Whether a per-session token could reach MCP servers was the open risk: connections are
+cached **per server** and built with static headers, so a token that varies per session
+seemed to force caching per (server × session).
+
+It does not. Verified against the shipped 2.0.0 jars:
+
+| Step | What carries the token |
+|---|---|
+| Per turn | `ChatClient…toolContext(Map)` |
+| Key | `McpTransportContext.KEY` = `"MCP_TRANSPORT_CONTEXT"` |
+| Into the tool | `SyncMcpToolCallback.call(input, ToolContext)` |
+| Onto the request | `McpSyncHttpClientRequestCustomizer.customize(builder, method, uri, body, context)` |
+
+The customizer runs **per request** and receives the context, so one cached connection
+serves every session. Register it on the transport in `McpConnection`, put the token
+into the tool context in `DirectChatEngine`, and leave the registry alone.
+
+For A2A the same idea applies through `ClientCallContext`, the last parameter of
+`client.sendMessage` — currently passed as null.
+
+---
+
 ## Sources
 
 - [Spring Boot 4.1.0 available now](https://spring.io/blog/2026/06/10/spring-boot-4/)
