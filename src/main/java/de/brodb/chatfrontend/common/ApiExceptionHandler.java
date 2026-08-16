@@ -34,6 +34,28 @@ public class ApiExceptionHandler {
         return body(HttpStatus.SERVICE_UNAVAILABLE, "secret_key_unavailable", e.getMessage());
     }
 
+    @ExceptionHandler(de.brodb.chatfrontend.chat.ChatService.AgentLockedException.class)
+    public ResponseEntity<Map<String, Object>> agentLocked(
+            de.brodb.chatfrontend.chat.ChatService.AgentLockedException e) {
+        return body(HttpStatus.CONFLICT, "agent_locked", e.getMessage());
+    }
+
+    /**
+     * A duplicate key or a dangling reference is the caller's problem, not a
+     * server fault. Reported as 409 with the constraint hinted at, rather than
+     * as a bare 500 with a stack trace in the log.
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> conflict(
+            org.springframework.dao.DataIntegrityViolationException e) {
+        String message = e.getMostSpecificCause().getMessage();
+        boolean duplicate = message != null
+                && (message.contains("unique") || message.toLowerCase().contains("eindeutig"));
+        return body(HttpStatus.CONFLICT, duplicate ? "duplicate" : "constraint_violation",
+                duplicate ? "Ein Eintrag mit diesem Schlüssel existiert bereits."
+                        : "Die Änderung verletzt eine Datenbank-Bedingung.");
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException e) {
         var first = e.getBindingResult().getFieldErrors().stream().findFirst();

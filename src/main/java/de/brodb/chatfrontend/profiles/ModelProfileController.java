@@ -33,11 +33,12 @@ public class ModelProfileController {
     }
 
     public record ProfileView(UUID id, String name, String modelId, String systemPrompt,
-                              Float temperature, Integer maxTokens) {
+                              Float temperature, Integer maxTokens, List<UUID> mcpServerIds) {
 
-        static ProfileView of(ModelProfileEntity entity) {
+        static ProfileView of(ModelProfileEntity entity, List<UUID> mcpServerIds) {
             return new ProfileView(entity.getId(), entity.getName(), entity.getModelId(),
-                    entity.getSystemPrompt(), entity.getTemperature(), entity.getMaxTokens());
+                    entity.getSystemPrompt(), entity.getTemperature(), entity.getMaxTokens(),
+                    mcpServerIds);
         }
     }
 
@@ -45,30 +46,36 @@ public class ModelProfileController {
                                  @Size(max = 200) String modelId,
                                  @Size(max = 20_000) String systemPrompt,
                                  @DecimalMin("0.0") @DecimalMax("2.0") Float temperature,
-                                 @Positive Integer maxTokens) {
+                                 @Positive Integer maxTokens,
+                                 /** Omit on update to leave the tools untouched. */
+                                 List<UUID> mcpServerIds) {
     }
 
     @GetMapping
     public List<ProfileView> list() {
-        return service.list().stream().map(ProfileView::of).toList();
+        return service.list().stream()
+                .map(p -> ProfileView.of(p, service.mcpServerIds(p.getId())))
+                .toList();
     }
 
     @GetMapping("/{id}")
     public ProfileView get(@PathVariable UUID id) {
-        return ProfileView.of(service.get(id));
+        return ProfileView.of(service.get(id), service.mcpServerIds(id));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProfileView create(@RequestBody @Valid ProfileRequest request) {
-        return ProfileView.of(service.create(request.name(), request.modelId(),
-                request.systemPrompt(), request.temperature(), request.maxTokens()));
+        var created = service.create(request.name(), request.modelId(), request.systemPrompt(),
+                request.temperature(), request.maxTokens(), request.mcpServerIds());
+        return ProfileView.of(created, service.mcpServerIds(created.getId()));
     }
 
     @PutMapping("/{id}")
     public ProfileView update(@PathVariable UUID id, @RequestBody @Valid ProfileRequest request) {
-        return ProfileView.of(service.update(id, request.name(), request.modelId(),
-                request.systemPrompt(), request.temperature(), request.maxTokens()));
+        var updated = service.update(id, request.name(), request.modelId(), request.systemPrompt(),
+                request.temperature(), request.maxTokens(), request.mcpServerIds());
+        return ProfileView.of(updated, service.mcpServerIds(id));
     }
 
     @DeleteMapping("/{id}")

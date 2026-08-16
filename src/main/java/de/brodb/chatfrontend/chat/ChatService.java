@@ -22,8 +22,8 @@ import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.engine.ChatTurn;
 import de.brodb.chatfrontend.engine.ModelCredential;
 import de.brodb.chatfrontend.persistence.ConversationEntity;
-import de.brodb.chatfrontend.persistence.ConversationMcpServerRepository;
 import de.brodb.chatfrontend.persistence.ConversationRepository;
+import de.brodb.chatfrontend.profiles.ModelProfileService;
 import de.brodb.chatfrontend.persistence.MessageEntity;
 import de.brodb.chatfrontend.persistence.MessageRepository;
 import de.brodb.chatfrontend.persistence.MessageRole;
@@ -49,7 +49,7 @@ public class ChatService {
     /** Engines by mode. Two beans implement ChatEngine as of phase 4. */
     private final Map<ChatMode, ChatEngine> engines;
     private final ChatMemory chatMemory;
-    private final ConversationMcpServerRepository conversationServers;
+    private final ModelProfileService modelProfiles;
     private final ToolInvocationRepository toolInvocations;
     private final ObjectMapper objectMapper;
     private final ExecutorService turnExecutor;
@@ -60,7 +60,7 @@ public class ChatService {
                        TurnRegistry turnRegistry,
                        List<ChatEngine> chatEngines,
                        ChatMemory chatMemory,
-                       ConversationMcpServerRepository conversationServers,
+                       ModelProfileService modelProfiles,
                        ToolInvocationRepository toolInvocations,
                        ObjectMapper objectMapper,
                        ExecutorService turnExecutor,
@@ -71,7 +71,7 @@ public class ChatService {
         this.engines = chatEngines.stream()
                 .collect(java.util.stream.Collectors.toMap(ChatEngine::mode, e -> e));
         this.chatMemory = chatMemory;
-        this.conversationServers = conversationServers;
+        this.modelProfiles = modelProfiles;
         this.toolInvocations = toolInvocations;
         this.objectMapper = objectMapper;
         this.turnExecutor = turnExecutor;
@@ -105,17 +105,6 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
-    public List<UUID> mcpServerIds(UUID conversationId) {
-        return conversationServers.findServerIds(conversationId);
-    }
-
-    @Transactional
-    public void setMcpServerIds(UUID conversationId, List<UUID> serverIds) {
-        getConversation(conversationId);
-        conversationServers.replace(conversationId, serverIds);
-    }
-
-    @Transactional(readOnly = true)
     public List<ToolInvocationEntity> toolInvocationsFor(List<UUID> messageIds) {
         return messageIds.isEmpty() ? List.of()
                 : toolInvocations.findByMessageIdInOrderByCreatedAtAsc(messageIds);
@@ -145,12 +134,28 @@ public class ChatService {
      * Assigns a model profile. Null falls back to the deployment defaults, which
      * is also what happens when the assigned profile is later deleted.
      */
+    /**
+     * Assigns the agent. Only possible while the conversation is empty: the
+     * agent's system prompt and tools shaped everything already said, so
+     * swapping it mid-conversation would leave a history the new agent never
+     * produced and could not have produced.
+     */
     @Transactional
     public ConversationEntity setModelProfile(UUID id, UUID modelProfileId) {
         var conversation = getConversation(id);
+        if (!messages.findByConversationIdOrderBySeqAsc(id).isEmpty()) {
+            throw new AgentLockedException();
+        }
         conversation.setModelProfileId(modelProfileId);
         conversation.touch();
         return conversations.save(conversation);
+    }
+
+    /** The conversation has already started; its agent is fixed. */
+    public static class AgentLockedException extends RuntimeException {
+        public AgentLockedException() {
+            super("Der Agent lässt sich nur zu Beginn einer Unterhaltung wählen.");
+        }
     }
 
     @Transactional
@@ -207,7 +212,9 @@ public class ChatService {
         // exists to hang them off.
         var invocations = new LinkedHashMap<String, PendingInvocation>();
 
-        var serverIds = conversationServers.findServerIds(conversationId);
+        // Tools come from the agent, not the conversation: the system prompt and
+        // the tools it can reach are one configuration.
+        var serverIds = modelProfiles.mcpServerIds(conversation.getModelProfileId());
 
         var engine = engines.get(conversation.getMode());
         if (engine == null) {

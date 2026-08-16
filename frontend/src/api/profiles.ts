@@ -7,6 +7,7 @@ export interface ModelProfile {
   systemPrompt: string | null
   temperature: number | null
   maxTokens: number | null
+  mcpServerIds: string[]
 }
 
 export interface ModelProfileRequest {
@@ -15,6 +16,7 @@ export interface ModelProfileRequest {
   systemPrompt?: string
   temperature?: number | null
   maxTokens?: number | null
+  mcpServerIds?: string[]
 }
 
 const BASE = '/settings/model-profiles'

@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 import de.brodb.chatfrontend.chat.ChatDtos.ConversationSummary;
 import de.brodb.chatfrontend.chat.ChatDtos.CreateConversationRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.CreateTurnRequest;
-import de.brodb.chatfrontend.chat.ChatDtos.McpServerSelection;
 import de.brodb.chatfrontend.chat.ChatDtos.MessageView;
 import de.brodb.chatfrontend.chat.ChatDtos.ModeRequest;
 import de.brodb.chatfrontend.chat.ChatDtos.ModelProfileRequest;
@@ -110,20 +109,6 @@ public class ConversationController {
     public ConversationSummary switchMode(@PathVariable UUID id, @RequestBody ModeRequest request) {
         return ConversationSummary.of(
                 chatService.switchMode(id, request.mode(), request.a2aAgentId()));
-    }
-
-    /** Which MCP servers this conversation may draw tools from (PLAN.md §10). */
-    @GetMapping("/{id}/mcp-servers")
-    public McpServerSelection mcpServers(@PathVariable UUID id) {
-        return new McpServerSelection(chatService.mcpServerIds(id));
-    }
-
-    @PutMapping("/{id}/mcp-servers")
-    public McpServerSelection setMcpServers(@PathVariable UUID id,
-                                            @RequestBody McpServerSelection selection) {
-        chatService.setMcpServerIds(id, selection.serverIds() == null
-                ? List.of() : selection.serverIds());
-        return new McpServerSelection(chatService.mcpServerIds(id));
     }
 
     /**

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import de.brodb.chatfrontend.settings.AppSettingsService;
 import de.brodb.chatfrontend.engine.direct.ModelSettings;
 import de.brodb.chatfrontend.persistence.ModelProfileEntity;
+import de.brodb.chatfrontend.persistence.ModelProfileMcpServerRepository;
 import de.brodb.chatfrontend.persistence.ModelProfileRepository;
 
 /** Reusable model settings, including the system prompt (PLAN.md §7). */
@@ -19,11 +20,20 @@ public class ModelProfileService {
     private static final String OWNER = "local";
 
     private final ModelProfileRepository repository;
+    private final ModelProfileMcpServerRepository profileServers;
     private final AppSettingsService appSettings;
 
-    public ModelProfileService(ModelProfileRepository repository, AppSettingsService appSettings) {
+    public ModelProfileService(ModelProfileRepository repository,
+                               ModelProfileMcpServerRepository profileServers,
+                               AppSettingsService appSettings) {
         this.repository = repository;
+        this.profileServers = profileServers;
         this.appSettings = appSettings;
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> mcpServerIds(UUID profileId) {
+        return profileId == null ? List.of() : profileServers.findServerIds(profileId);
     }
 
     @Transactional(readOnly = true)
@@ -39,18 +49,29 @@ public class ModelProfileService {
 
     @Transactional
     public ModelProfileEntity create(String name, String modelId, String systemPrompt,
-                                     Float temperature, Integer maxTokens) {
+                                     Float temperature, Integer maxTokens,
+                                     List<UUID> mcpServerIds) {
         var entity = new ModelProfileEntity();
         apply(entity, name, modelId, systemPrompt, temperature, maxTokens);
-        return repository.save(entity);
+        // saveAndFlush, not save: the join-table insert below goes through plain
+        // JDBC, which does not see a row JPA has not written yet — the foreign
+        // key fails on an id that exists only in the persistence context.
+        var saved = repository.saveAndFlush(entity);
+        profileServers.replace(saved.getId(), mcpServerIds);
+        return saved;
     }
 
     @Transactional
     public ModelProfileEntity update(UUID id, String name, String modelId, String systemPrompt,
-                                     Float temperature, Integer maxTokens) {
+                                     Float temperature, Integer maxTokens,
+                                     List<UUID> mcpServerIds) {
         var entity = get(id);
         apply(entity, name, modelId, systemPrompt, temperature, maxTokens);
-        return repository.save(entity);
+        var saved = repository.saveAndFlush(entity);
+        if (mcpServerIds != null) {
+            profileServers.replace(id, mcpServerIds);
+        }
+        return saved;
     }
 
     @Transactional

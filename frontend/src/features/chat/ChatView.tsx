@@ -4,7 +4,6 @@ import { useParams } from 'react-router-dom'
 import { listMessages } from '../../api/chat'
 import { useModelKey } from '../auth/ModelKeyContext'
 import { ModelKeyPrompt } from '../auth/ModelKeyPrompt'
-import { McpServerChips } from './McpServerChips'
 import { ModelProfilePicker } from './ModelProfilePicker'
 import { ToolCallCard } from './ToolCallCard'
 import { useTurnStream } from './useTurnStream'
@@ -101,8 +100,12 @@ export function ChatView() {
         </div>
       ) : (
       <form className="composer" onSubmit={submit}>
-        <ModelProfilePicker conversationId={conversationId} />
-        <McpServerChips conversationId={conversationId} />
+        {/* The agent is chosen once, at the start. After the first message its
+            prompt and tools have shaped the history, so it is fixed and the
+            control goes away rather than sitting there disabled. */}
+        {(messages?.length ?? 0) === 0 && (
+          <ModelProfilePicker conversationId={conversationId} />
+        )}
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

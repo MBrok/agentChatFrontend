@@ -9,6 +9,7 @@ import {
   type ModelProfile,
   type ModelProfileRequest,
 } from '../../api/profiles'
+import { listMcpServers } from '../../api/mcp'
 
 export function ModelProfilePage() {
   const queryClient = useQueryClient()
@@ -66,6 +67,11 @@ export function ModelProfilePage() {
                 <span className="muted small">max {profile.maxTokens}</span>
               )}
             </div>
+            {profile.mcpServerIds.length > 0 && (
+              <div className="muted small">
+                {profile.mcpServerIds.length} Werkzeug-Server zugeordnet
+              </div>
+            )}
             {profile.systemPrompt ? (
               <details>
                 <summary>Systemprompt</summary>
@@ -128,6 +134,17 @@ function ProfileForm({
   const [systemPrompt, setSystemPrompt] = useState(existing?.systemPrompt ?? '')
   const [temperature, setTemperature] = useState(existing?.temperature?.toString() ?? '')
   const [maxTokens, setMaxTokens] = useState(existing?.maxTokens?.toString() ?? '')
+  const [serverIds, setServerIds] = useState<string[]>(existing?.mcpServerIds ?? [])
+
+  const { data: servers } = useQuery({
+    queryKey: ['mcp-servers'],
+    queryFn: ({ signal }) => listMcpServers(signal),
+  })
+
+  const toggleServer = (id: string) =>
+    setServerIds((current) =>
+      current.includes(id) ? current.filter((s) => s !== id) : [...current, id],
+    )
 
   return (
     <form
@@ -140,6 +157,7 @@ function ProfileForm({
           systemPrompt: systemPrompt.trim() || undefined,
           temperature: temperature === '' ? null : Number(temperature),
           maxTokens: maxTokens === '' ? null : Number(maxTokens),
+          mcpServerIds: serverIds,
         })
       }}
     >
@@ -194,6 +212,43 @@ function ProfileForm({
           />
         </label>
       </div>
+
+      <fieldset className="headers">
+        <legend>Werkzeuge</legend>
+        {(servers?.length ?? 0) === 0 ? (
+          <p className="hint">
+            Keine MCP-Server konfiguriert. Unter „MCP-Server“ anlegen, dann stehen
+            sie hier zur Auswahl.
+          </p>
+        ) : (
+          <div className="chips">
+            {servers?.map((server) => {
+              const usable = server.status === 'READY'
+              const on = serverIds.includes(server.id)
+              return (
+                <button
+                  key={server.id}
+                  type="button"
+                  className={`chip${on ? ' on' : ''}${usable ? '' : ' unusable'}`}
+                  onClick={() => toggleServer(server.id)}
+                  title={
+                    usable
+                      ? `${server.tools.length} Tool(s)`
+                      : `Zurzeit nicht erreichbar: ${server.lastError ?? server.status}`
+                  }
+                >
+                  {server.key}
+                  {usable && <span className="chip-count">{server.tools.length}</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <span className="hint">
+          Ein Server, der gerade nicht erreichbar ist, lässt sich trotzdem zuordnen —
+          seine Werkzeuge fehlen dann nur, solange er es bleibt.
+        </span>
+      </fieldset>
 
       <div className="mcp-form-actions">
         <span className="spacer" />
