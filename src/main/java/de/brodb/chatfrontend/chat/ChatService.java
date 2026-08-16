@@ -199,8 +199,9 @@ public class ChatService {
         transactionTemplate.executeWithoutResult(status -> {
             int seq = messages.nextSeq(conversationId);
             messages.save(new MessageEntity(conversationId, seq, MessageRole.USER, userText));
-            // Pinned on the first turn only: later turns under a different
-            // identity do not relabel what was already answered.
+            // Pinned on the first turn only, and only then. A conversation
+            // begun anonymously stays anonymous: signing in later must not
+            // retroactively attach an identity to answers given without one.
             if (seq == 0 && session != null) {
                 conversation.setUserType(session.userType());
             }
@@ -231,7 +232,7 @@ public class ChatService {
         var subscription = engine.stream(
                         new ChatTurn(turn.id(), conversationId, userText, credential, serverIds,
                                 conversation.getModelProfileId(),
-                                session == null ? null : session.bearerToken()))
+                                bearerTokenFor(conversation, session)))
                 .subscribeOn(Schedulers.fromExecutorService(turnExecutor))
                 .doOnNext(event -> {
                     try {
@@ -279,6 +280,32 @@ public class ChatService {
 
         turn.attach(subscription);
         return turn;
+    }
+
+    /**
+     * The conversation decides, not the current session.
+     *
+     * <p>An anonymous conversation sends no token even once its user has signed
+     * in — otherwise "anonymous" would describe only how it started, while every
+     * tool and agent still learned who was asking.
+     *
+     * <p>A signed-in conversation whose user has since signed out also sends
+     * nothing: there is no token to send, and the pin records what it was, not
+     * what it is.
+     */
+    private static String bearerTokenFor(ConversationEntity conversation, UserSession session) {
+        if (conversation.getUserType() == null || session == null) {
+            return null;
+        }
+        if (conversation.getUserType() != session.userType()) {
+            // Signed in as the other type than the one this conversation was
+            // pinned to. Sending the token would contradict the pin, so it is
+            // withheld rather than quietly substituted.
+            log.info("Conversation {} is pinned to {} but the session is {}; sending no token",
+                    conversation.getId(), conversation.getUserType(), session.userType());
+            return null;
+        }
+        return session.bearerToken();
     }
 
     public boolean cancelTurn(UUID turnId) {
