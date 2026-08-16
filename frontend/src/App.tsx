@@ -5,6 +5,7 @@ import { ChatView } from './features/chat/ChatView'
 import { ModelKeyProvider } from './features/auth/ModelKeyContext'
 import { McpSettingsPage } from './features/settings/McpSettingsPage'
 import { ModelProfilePage } from './features/settings/ModelProfilePage'
+import { ModelBaseSettingsPage } from './features/settings/ModelBaseSettingsPage'
 import './App.css'
 
 const COLLAPSE_KEY = 'sidebar-collapsed'
@@ -33,6 +34,7 @@ function App() {
               <Route path="/" element={<ChatView />} />
               <Route path="/c/:id" element={<ChatView />} />
               <Route path="/settings/mcp" element={<McpSettingsPage />} />
+              <Route path="/settings/model" element={<ModelBaseSettingsPage />} />
               <Route path="/settings/models" element={<ModelProfilePage />} />
             </Routes>
           </main>
