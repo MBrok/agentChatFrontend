@@ -1,0 +1,9 @@
+# Persistent operation against Postgres.
+#
+#   java -jar chatfrontend.jar --spring.profiles.active=postgres
+#
+# Deliberately empty of settings: the datasource in application.yml already
+# describes Postgres, and this profile exists to switch off the `memory`
+# default rather than to configure anything of its own.
+#
+# Connection details come from .env (see .env.example).

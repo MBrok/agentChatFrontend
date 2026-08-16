@@ -96,23 +96,23 @@ cd frontend && npm install && npm run dev   # SPA on :5173
 
 Open <http://localhost:5173>.
 
-**Without a database server** — H2 in memory, for a demo or when Postgres is
-unreachable:
+**Default: no database server.** H2 in memory, so a checkout runs without any setup
+and nothing is written to a real database by accident. Everything is lost on exit.
+
+**Against Postgres** — a deliberate choice:
 
 ```bash
-java -jar target/chatfrontend-0.1.0-SNAPSHOT.jar --spring.profiles.active=memory
-mvn spring-boot:run -Dspring-boot.run.profiles=memory   # dev
+java -jar target/chatfrontend-0.1.0-SNAPSHOT.jar --spring.profiles.active=postgres
+mvn spring-boot:run -Dspring-boot.run.profiles=postgres   # dev
 ```
 
-Everything is gone when the process exits. The model is still remote — this changes
-where data is stored, not where inference happens, so a LiteLLM key is still needed.
+Either way the model is remote: the profile changes where data is stored, not where
+inference happens, so a LiteLLM key is still needed.
 
 The schema is Postgres-specific (`jsonb`, `bytea`, `timestamptz`), so Flyway runs
 vendor-specific migrations from `db/migration/{vendor}`: `postgresql/` and `h2/` hold
-the same tables with different types. They are kept in step by hand, but not on trust: `MigrationsInStepTest` fails the
-build if one engine is missing a version, or if the numbering has a gap. That
-divergence is the standing cost of two engines, and the reason this is a fallback
-rather than an equal option.
+the same tables with different types. They are kept in step by hand, but not on trust:
+`MigrationsInStepTest` fails the build if one engine is missing a version.
 
 Two things bite on H2 specifically: `key` and `value` are reserved words there but not
 in Postgres, so the URL sets `NON_KEYWORDS=KEY,VALUE`; and `ON CONFLICT` does not
@@ -150,8 +150,7 @@ tools/seed-examples.sh          # MCP server, three local agents, the stub agent
 ```
 
 The seed script is safe to re-run: anything that already exists answers 409 and is
-skipped. It matters most under the `memory` profile, where every restart empties the
-database.
+skipped. It matters most on the default profile, where every restart empties the database.
 
 `tools/a2a-stub-agent.py` is also the only place the A2A wire format is written down
 in a form that actually works — see its comments before writing anything against

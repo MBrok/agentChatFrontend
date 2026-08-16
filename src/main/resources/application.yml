@@ -8,6 +8,15 @@ spring:
   config:
     import: optional:file:./.env[.properties]
 
+  profiles:
+    # H2 in memory unless told otherwise: a checkout runs without a database
+    # server, and nothing is written to one by accident. Postgres is a
+    # deliberate choice: --spring.profiles.active=postgres
+    #
+    # Only applies when no profile is set at all, so the tests -- which activate
+    # "test" -- keep using the datasource configured below.
+    default: memory
+
   # Placeholders only. Real hosts and credentials go in .env (see .env.example),
   # which is not tracked.
   datasource:
