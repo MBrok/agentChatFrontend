@@ -680,6 +680,144 @@ button {
   }
 }
 
+/* -------------------------------------------------------- markdown --- */
+
+/* Tuned for a bubble, not a page: tight vertical rhythm, no top margin on the
+   first block, nothing that stretches the bubble wider than its text. */
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p {
+  margin: 0 0 0.6rem;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin: 0.9rem 0 0.4rem;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.md h1 {
+  font-size: 1.15rem;
+}
+
+.md h2 {
+  font-size: 1.05rem;
+}
+
+.md h3,
+.md h4 {
+  font-size: 0.97rem;
+}
+
+.md ul,
+.md ol {
+  margin: 0 0 0.6rem;
+  padding-left: 1.3rem;
+}
+
+.md li {
+  margin-bottom: 0.2rem;
+}
+
+.md li > p {
+  margin: 0;
+}
+
+.md blockquote {
+  margin: 0 0 0.6rem;
+  padding: 0.15rem 0 0.15rem 0.7rem;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-2);
+}
+
+.md code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  background: var(--surface-2);
+  border-radius: 5px;
+  padding: 0.1em 0.35em;
+}
+
+.md pre {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+/* The block already has the background; the span inside must not double it. */
+.md pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.md a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-scroll {
+  overflow-x: auto;
+  margin: 0 0 0.6rem;
+}
+
+.md table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.md th,
+.md td {
+  border: 1px solid var(--border);
+  padding: 0.3rem 0.55rem;
+  text-align: left;
+}
+
+.md th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.md hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0.8rem 0;
+}
+
+.md img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+/* In the user's own bubble the accent background needs its own contrast. */
+.msg.user .md code,
+.msg.user .md pre {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.msg.user .md a {
+  color: #fff;
+}
+
+/* Markdown brings its own block spacing, so the bubble must stop preserving
+   newlines or every paragraph gains a blank line. */
+.msg.assistant .msg-text {
+  white-space: normal;
+}
+
 /* ------------------------------------------------------------ composer --- */
 
 .composer {

@@ -8,6 +8,7 @@ import { useSession } from '../auth/SessionContext'
 import { USER_TYPE_LABEL } from '../../api/session'
 import { ModelKeyPrompt } from '../auth/ModelKeyPrompt'
 import { ModelProfilePicker } from './ModelProfilePicker'
+import { Markdown } from './Markdown'
 import { ToolCallCard } from './ToolCallCard'
 import { useTurnStream } from './useTurnStream'
 
@@ -120,7 +121,15 @@ export function ChatView() {
                 }}
               />
             ))}
-            <div className="msg-text">{message.text}</div>
+            <div className="msg-text">
+              {message.role === 'USER' ? (
+                // Was der Nutzer getippt hat, bleibt wörtlich: Sternchen und
+                // Rauten sind dort Zeichen, keine Auszeichnung.
+                message.text
+              ) : (
+                <Markdown>{message.text}</Markdown>
+              )}
+            </div>
             {message.finishReason === 'cancelled' && (
               <div className="msg-note">abgebrochen</div>
             )}
@@ -148,7 +157,7 @@ export function ChatView() {
               </div>
             ) : (
               <div className="msg-text">
-                {streamingText}
+                <Markdown>{streamingText}</Markdown>
                 <span className="cursor" aria-hidden="true" />
               </div>
             )}
