@@ -36,13 +36,16 @@ public final class ObservingToolCallback implements ToolCallback {
     private final String serverKey;
     private final Consumer<ChatEvent> sink;
     private final ObjectMapper objectMapper;
+    private final String bearerToken;
 
     public ObservingToolCallback(ToolCallback delegate, String serverKey,
-                                 Consumer<ChatEvent> sink, ObjectMapper objectMapper) {
+                                 Consumer<ChatEvent> sink, ObjectMapper objectMapper,
+                                 String bearerToken) {
         this.delegate = delegate;
         this.serverKey = serverKey;
         this.sink = sink;
         this.objectMapper = objectMapper;
+        this.bearerToken = bearerToken;
     }
 
     @Override
@@ -68,7 +71,10 @@ public final class ObservingToolCallback implements ToolCallback {
         sink.accept(new ChatEvent.ToolCall(id, serverKey, toolName, parse(toolInput)));
         long startedAt = System.nanoTime();
 
-        try {
+        // Established here, on the thread that performs the request, and gone
+        // again before it is released. Null for an anonymous caller, in which
+        // case the transport sends no Authorization header at all.
+        try (var ignored = ToolCallCredentials.with(bearerToken)) {
             String result = toolContext == null
                     ? delegate.call(toolInput)
                     : delegate.call(toolInput, toolContext);

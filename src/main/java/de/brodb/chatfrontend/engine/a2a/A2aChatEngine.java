@@ -11,6 +11,7 @@ import org.a2aproject.sdk.client.MessageEvent;
 import org.a2aproject.sdk.client.TaskEvent;
 import org.a2aproject.sdk.client.TaskUpdateEvent;
 import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransport;
+import org.a2aproject.sdk.client.transport.spi.interceptors.ClientCallContext;
 import org.a2aproject.sdk.client.transport.jsonrpc.JSONRPCTransportConfigBuilder;
 import org.a2aproject.sdk.spec.Message;
 import org.a2aproject.sdk.spec.Task;
@@ -101,10 +102,18 @@ public class A2aChatEngine implements ChatEngine {
                         })
                         .build();
 
+                // Unlike MCP, the A2A client takes headers per call, so no
+                // thread-local is needed here. Null when anonymous — then no
+                // Authorization header is built at all.
+                var callContext = turn.bearerToken() == null ? null
+                        : new ClientCallContext(java.util.Map.of(),
+                                java.util.Map.of("Authorization", "Bearer " + turn.bearerToken()));
+
                 // The consumer has to be passed here as well: an empty list
                 // overrides the one registered on the builder, and the response
                 // is then silently dropped.
-                client.sendMessage(A2A.toUserMessage(turn.userText()), List.of(consumer), null, null);
+                client.sendMessage(A2A.toUserMessage(turn.userText()), List.of(consumer), null,
+                        callContext);
 
                 // Follow-up turns continue the same task instead of starting a
                 // new one; this is what makes A2A conversations feel continuous.

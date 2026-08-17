@@ -156,7 +156,8 @@ public class DirectChatEngine implements ChatEngine {
         return toolCallbackSupplier.toolCallbacksFor(turn.mcpServerIds()).stream()
                 .map(prefixed -> (ToolCallback) new ObservingToolCallback(
                         prefixed.callback(), prefixed.serverKey(),
-                        event -> toolEvents.tryEmitNext(event), objectMapper))
+                        event -> toolEvents.tryEmitNext(event), objectMapper,
+                        turn.bearerToken()))
                 .toList();
     }
 }

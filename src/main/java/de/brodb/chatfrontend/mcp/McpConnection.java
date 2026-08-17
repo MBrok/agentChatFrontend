@@ -9,10 +9,12 @@ import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.brodb.chatfrontend.engine.ToolCallCredentials;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
+import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
 import io.modelcontextprotocol.spec.McpClientTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -231,12 +233,21 @@ public final class McpConnection implements AutoCloseable {
         var requestBuilder = HttpRequest.newBuilder();
         config.headers().forEach(requestBuilder::header);
 
+        // Runs per request, so one cached connection serves every session: the
+        // token is read from the calling thread rather than baked in when the
+        // connection was opened.
+        McpSyncHttpClientRequestCustomizer authorization =
+                (builder, method, uri, body, context) -> ToolCallCredentials.bearerToken()
+                        .ifPresent(token -> builder.header("Authorization", "Bearer " + token));
+
         return switch (config.transport()) {
             case STREAMABLE_HTTP -> HttpClientStreamableHttpTransport.builder(config.url())
                     .requestBuilder(requestBuilder)
+                    .httpRequestCustomizer(authorization)
                     .build();
             case SSE -> HttpClientSseClientTransport.builder(config.url())
                     .requestBuilder(requestBuilder)
+                    .httpRequestCustomizer(authorization)
                     .build();
         };
     }

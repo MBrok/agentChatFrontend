@@ -93,6 +93,36 @@ class ObservingToolCallbackTest {
         assertThat(toolResult.result().asString()).contains("Server sagt nein");
     }
 
+    @Test
+    void makesTheBearerTokenVisibleToTheTransportDuringTheCall() {
+        var seen = new java.util.concurrent.atomic.AtomicReference<String>();
+        var delegate = delegateThat(input -> {
+            // Was der Transport-Customizer zum Zeitpunkt der Anfrage sieht.
+            seen.set(ToolCallCredentials.bearerToken().orElse(null));
+            return "{}";
+        });
+
+        new ObservingToolCallback(delegate, "everything", events::add, mapper, "tok-123")
+                .call("{}");
+
+        assertThat(seen.get()).isEqualTo("tok-123");
+        // Und danach wieder fort, damit kein Aufruf den Token eines anderen sieht.
+        assertThat(ToolCallCredentials.bearerToken()).isEmpty();
+    }
+
+    @Test
+    void anonymousCallersLeaveNoToken() {
+        var seen = new java.util.concurrent.atomic.AtomicReference<String>("gesetzt");
+        var delegate = delegateThat(input -> {
+            seen.set(ToolCallCredentials.bearerToken().orElse(null));
+            return "{}";
+        });
+
+        new ObservingToolCallback(delegate, "everything", events::add, mapper, null).call("{}");
+
+        assertThat(seen.get()).isNull();
+    }
+
     private ObservingToolCallback wrap(java.util.function.Function<String, String> behaviour) {
         ToolCallback delegate = new ToolCallback() {
             @Override
@@ -114,6 +144,29 @@ class ObservingToolCallbackTest {
                 return call(toolInput);
             }
         };
-        return new ObservingToolCallback(delegate, "everything", events::add, mapper);
+        return new ObservingToolCallback(delegate, "everything", events::add, mapper, null);
+    }
+
+    private ToolCallback delegateThat(java.util.function.Function<String, String> behaviour) {
+        return new ToolCallback() {
+            @Override
+            public ToolDefinition getToolDefinition() {
+                return ToolDefinition.builder()
+                        .name("everything__get_sum")
+                        .description("Adds two numbers")
+                        .inputSchema("{\"type\":\"object\"}")
+                        .build();
+            }
+
+            @Override
+            public String call(String toolInput) {
+                return behaviour.apply(toolInput);
+            }
+
+            @Override
+            public String call(String toolInput, ToolContext toolContext) {
+                return call(toolInput);
+            }
+        };
     }
 }

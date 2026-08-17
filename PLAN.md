@@ -604,12 +604,23 @@ It does not. Verified against the shipped 2.0.0 jars:
 | Into the tool | `SyncMcpToolCallback.call(input, ToolContext)` |
 | Onto the request | `McpSyncHttpClientRequestCustomizer.customize(builder, method, uri, body, context)` |
 
-The customizer runs **per request** and receives the context, so one cached connection
-serves every session. Register it on the transport in `McpConnection`, put the token
-into the tool context in `DirectChatEngine`, and leave the registry alone.
+The customizer runs **per request**, so one cached connection serves every session —
+that part held. The route the token takes to reach it did not: neither
+`McpClient.SyncSpec` nor the tool callback accepts anything per call. The sync client
+takes a `Supplier<McpTransportContext>`, but only through a constructor the builder
+does not expose.
 
-For A2A the same idea applies through `ClientCallContext`, the last parameter of
-`client.sendMessage` — currently passed as null.
+What works instead: `ObservingToolCallback` already wraps every tool call and
+delegates synchronously, so it establishes the token on exactly the thread that then
+performs the request (`ToolCallCredentials`), and the customizer reads it there. Not
+elegant, but sound for the same reason — no value outlives a call.
+
+A2A is simpler: `ClientCallContext` takes headers directly, so no thread-local is
+involved there.
+
+Both are verified on the wire, not in the code: a logging proxy in front of the MCP
+server and the stub agent both recorded `Authorization: Bearer …` for a signed-in
+turn and no header at all for an anonymous one.
 
 ---
 

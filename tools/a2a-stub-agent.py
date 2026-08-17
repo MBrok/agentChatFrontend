@@ -82,7 +82,10 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         method = request.get("method")
-        print(f"  -> {method}", flush=True)
+        # Der Authorization-Header wird mitprotokolliert: ohne ihn endet der
+        # Nachweis der Token-Weitergabe bei "kompiliert".
+        auth = self.headers.get("Authorization")
+        print(f"  -> {method}  auth={auth if auth else '(keiner)'}", flush=True)
 
         # Der Java-Client sendet "SendMessage"; die Spezifikation nennt
         # "message/send". Beide werden akzeptiert.
