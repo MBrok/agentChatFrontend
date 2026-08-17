@@ -79,7 +79,7 @@ button {
 .shell {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
 }
 
 .layout {
@@ -88,6 +88,17 @@ button {
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
   transition: grid-template-columns 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* A grid item's automatic minimum size is its content, so without this main
+   grows with a long conversation, pushes the grid row past the viewport, and
+   takes the header with it. `overflow: hidden` sets that minimum to zero, which
+   also gives main a definite height — the percentage heights of the stage and
+   the phone frame below depend on it. */
+main {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Collapsed keeps a narrow rail rather than hiding outright: the sidebar still
@@ -165,7 +176,7 @@ button {
   place-items: center;
   padding: 1.25rem;
   box-sizing: border-box;
-  overflow: auto;
+  overflow: hidden;
 }
 
 /* Schematic, not a replica: enough frame to read as a handset, no chrome that
@@ -173,7 +184,6 @@ button {
 .phone {
   width: min(26rem, 100%);
   height: min(100%, 54rem);
-  min-height: 30rem;
   display: flex;
   flex-direction: column;
   background: var(--bg);
