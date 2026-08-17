@@ -2,15 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, useNavigate, useParams } from 'react-router-dom'
 import { createConversation, deleteConversation, listConversations } from '../../api/chat'
 import { listModelProfiles } from '../../api/profiles'
-import { SessionPanel } from '../auth/SessionPanel'
 
-export function ConversationSidebar({
-  collapsed,
-  onToggle,
-}: {
-  collapsed: boolean
-  onToggle: () => void
-}) {
+export function ConversationSidebar() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { id: activeId } = useParams()
@@ -48,19 +41,6 @@ export function ConversationSidebar({
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-top">
-        <button
-          type="button"
-          className="icon-button"
-          onClick={onToggle}
-          aria-label={collapsed ? 'Menü ausklappen' : 'Menü einklappen'}
-          title={collapsed ? 'Menü ausklappen' : 'Menü einklappen'}
-        >
-          <span aria-hidden="true">{collapsed ? '›' : '‹'}</span>
-        </button>
-        {!collapsed && <span className="wordmark">ChatFrontend</span>}
-      </div>
-
       <button
         type="button"
         className="new-chat"
@@ -105,8 +85,6 @@ export function ConversationSidebar({
           ))}
         </ul>
       </nav>
-
-      <SessionPanel collapsed={collapsed} />
 
       <footer className="sidebar-footer">
         <NavLink to="/settings/models" className="settings-link" title="Lokale Agenten">

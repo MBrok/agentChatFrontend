@@ -42,6 +42,13 @@ export function ChatView() {
 
   const { key: modelKey } = useModelKey()
   const { session } = useSession()
+
+  // Nur Zierde, aber eine falsche Uhr faellt sofort auf.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(id)
+  }, [])
   const { streamingText, status, error, usage, toolCalls, pendingUserText, send, cancel } =
     useTurnStream(conversationId)
 
@@ -51,7 +58,7 @@ export function ChatView() {
 
   if (!conversationId) {
     return (
-      <section className="chat empty">
+      <section className="chat empty phoneless">
         <p className="muted">Wähle links eine Unterhaltung oder lege eine neue an.</p>
       </section>
     )
@@ -67,8 +74,19 @@ export function ChatView() {
     void send(conversationId, text)
   }
 
+  const clock = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+
   return (
-    <section className="chat">
+    <div className="stage">
+      <div className="phone">
+        <div className="phone-status">
+          <span>{clock}</span>
+          <span className="phone-island" aria-hidden="true" />
+          <span className="phone-icons" aria-hidden="true">
+            ▮▮▮ ▲ ▰
+          </span>
+        </div>
+        <section className="chat">
       <div className="messages">
         {conversation?.userType && (
           <div
@@ -190,6 +208,9 @@ export function ChatView() {
         </div>
       </form>
       )}
-    </section>
+        </section>
+        <div className="phone-home" aria-hidden="true" />
+      </div>
+    </div>
   )
 }

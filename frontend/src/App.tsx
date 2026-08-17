@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ConversationSidebar } from './features/history/ConversationSidebar'
+import { AppHeader } from './features/shell/AppHeader'
 import { ChatView } from './features/chat/ChatView'
 import { ModelKeyProvider } from './features/auth/ModelKeyContext'
 import { SessionProvider } from './features/auth/SessionContext'
@@ -30,8 +31,10 @@ function App() {
     <ModelKeyProvider>
       <SessionProvider>
       <BrowserRouter>
-        <div className={collapsed ? 'layout collapsed' : 'layout'}>
-          <ConversationSidebar collapsed={collapsed} onToggle={toggle} />
+        <div className={collapsed ? 'shell collapsed' : 'shell'}>
+          <AppHeader collapsed={collapsed} onToggle={toggle} />
+          <div className="layout">
+          <ConversationSidebar />
           <main>
             <Routes>
               <Route path="/" element={<ChatView />} />
@@ -42,6 +45,7 @@ function App() {
               <Route path="/settings/models" element={<ModelProfilePage />} />
             </Routes>
           </main>
+          </div>
         </div>
       </BrowserRouter>
       </SessionProvider>

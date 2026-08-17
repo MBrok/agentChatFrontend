@@ -8,7 +8,7 @@ import { useSession } from './SessionContext'
  * Anonymous is a first-class choice rather than a failure to sign in — the form
  * can always be dismissed, and signing in later is the same button.
  */
-export function SessionPanel({ collapsed }: { collapsed: boolean }) {
+export function SessionPanel() {
   const { session, checking, signInAs, signOutNow } = useSession()
   const [open, setOpen] = useState(false)
 
@@ -16,46 +16,42 @@ export function SessionPanel({ collapsed }: { collapsed: boolean }) {
     return <div className="session-panel muted small">…</div>
   }
 
-  if (collapsed) {
-    return (
-      <div className="session-panel" title={session ? session.username : 'Anonym'}>
-        <span className={session ? 'session-dot on' : 'session-dot'} aria-hidden="true" />
-      </div>
-    )
-  }
-
-  if (open && !session) {
-    return <SignInForm onDone={() => setOpen(false)} onSubmit={signInAs} />
-  }
-
   return (
     <div className="session-panel">
-      {session ? (
-        <>
-          <div className="session-who">
-            <span className="session-dot on" aria-hidden="true" />
-            <span className="session-name">{session.username}</span>
-          </div>
-          <div className="session-meta">
-            <span>{USER_TYPE_LABEL[session.userType]}</span>
-            <button type="button" className="linklike" onClick={() => void signOutNow()}>
-              abmelden
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="session-who">
-            <span className="session-dot" aria-hidden="true" />
-            <span className="session-name muted">Anonym</span>
-          </div>
-          <div className="session-meta">
-            <span className="muted">kein Token an Werkzeuge</span>
-            <button type="button" className="linklike" onClick={() => setOpen(true)}>
-              anmelden
-            </button>
-          </div>
-        </>
+      <button
+        type="button"
+        className="session-chip"
+        onClick={() => setOpen((o) => !o)}
+        title={session ? 'Abmelden oder wechseln' : 'Anmelden'}
+      >
+        <span className={session ? 'session-dot on' : 'session-dot'} aria-hidden="true" />
+        <span className="session-name">{session ? session.username : 'Anonym'}</span>
+        {session && <span className="session-type">{USER_TYPE_LABEL[session.userType]}</span>}
+      </button>
+
+      {open && (
+        <div className="session-pop">
+          {session ? (
+            <>
+              <p className="hint">
+                Angemeldet als {USER_TYPE_LABEL[session.userType]}. Werkzeuge und Agenten
+                erhalten dein Token.
+              </p>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  void signOutNow()
+                  setOpen(false)
+                }}
+              >
+                Abmelden
+              </button>
+            </>
+          ) : (
+            <SignInForm onDone={() => setOpen(false)} onSubmit={signInAs} />
+          )}
+        </div>
       )}
     </div>
   )
@@ -110,6 +106,11 @@ function SignInForm({
         <option value="ENDKUNDE">Endkunde</option>
         <option value="MITARBEITER">Mitarbeiter</option>
       </select>
+
+      <p className="hint">
+        Ohne Anmeldung bleibt die Unterhaltung anonym — dann geht kein Token an
+        Werkzeuge oder Agenten.
+      </p>
 
       <div className="session-form-actions">
         <button type="button" className="linklike" onClick={onDone}>

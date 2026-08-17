@@ -76,17 +76,162 @@ button {
   font-family: inherit;
 }
 
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
 .layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
-  height: 100vh;
   transition: grid-template-columns 220ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Collapsed keeps a narrow rail rather than hiding outright: the toggle has to
-   stay reachable, and a rail is calmer than a floating button. */
-.layout.collapsed {
+/* Collapsed keeps a narrow rail rather than hiding outright: the sidebar still
+   shows the new-chat button, and the toggle lives in the header regardless. */
+.shell.collapsed .layout {
   grid-template-columns: 3.5rem 1fr;
+}
+
+/* ------------------------------------------------------------- header --- */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.header-spacer {
+  flex: 1;
+}
+
+.session-panel {
+  position: relative;
+}
+
+.session-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.session-chip:hover {
+  border-color: var(--brand);
+}
+
+.session-type {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+/* Anchored to the chip rather than pushed into the layout, so opening it does
+   not move the page underneath. */
+.session-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 20;
+  width: 17rem;
+  padding: 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* ------------------------------------------------------- phone frame --- */
+
+.stage {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  box-sizing: border-box;
+  overflow: auto;
+}
+
+/* Schematic, not a replica: enough frame to read as a handset, no chrome that
+   pretends to be a particular device. */
+.phone {
+  width: min(26rem, 100%);
+  height: min(100%, 54rem);
+  min-height: 30rem;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 0.7rem solid #1c1c1e;
+  border-radius: 2.6rem;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+@media (prefers-color-scheme: dark) {
+  .phone {
+    border-color: #3a3a3c;
+  }
+}
+
+.phone-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 1.1rem 0.35rem;
+  background: var(--surface);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text);
+  flex: 0 0 auto;
+}
+
+.phone-island {
+  width: 4.5rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: #1c1c1e;
+}
+
+.phone-icons {
+  color: var(--text);
+  letter-spacing: 0.1em;
+  font-size: 0.6rem;
+}
+
+.phone-home {
+  flex: 0 0 auto;
+  height: 1rem;
+  background: var(--bg);
+  position: relative;
+}
+
+.phone-home::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.3rem;
+  transform: translateX(-50%);
+  width: 7rem;
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--text);
+  opacity: 0.35;
 }
 
 /* ------------------------------------------------------------- sidebar --- */
@@ -99,13 +244,6 @@ button {
   background: var(--surface);
   border-right: 1px solid var(--border);
   overflow: hidden;
-}
-
-.sidebar-top {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2rem;
 }
 
 .wordmark {
@@ -166,16 +304,16 @@ button {
   flex: 0 0 auto;
 }
 
-.collapsed .new-chat {
+.shell.collapsed .new-chat {
   justify-content: center;
   padding: 0.6rem 0;
 }
 
-.collapsed .new-chat-label,
-.collapsed .conv-meta,
-.collapsed .conv-delete,
-.collapsed .settings-link span,
-.collapsed .sidebar nav {
+.shell.collapsed .new-chat-label,
+.shell.collapsed .conv-meta,
+.shell.collapsed .conv-delete,
+.shell.collapsed .settings-link span,
+.shell.collapsed .sidebar nav {
   display: none;
 }
 
@@ -408,11 +546,14 @@ button {
 .chat {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  flex: 1;
+  min-height: 0;
   background: var(--bg);
 }
 
-.chat.empty {
+/* Without a conversation there is nothing to frame. */
+.chat.phoneless {
+  height: 100%;
   align-items: center;
   justify-content: center;
 }
@@ -420,7 +561,7 @@ button {
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 1.75rem clamp(1rem, 6vw, 5rem) 1rem;
+  padding: 1rem 0.85rem 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -428,7 +569,7 @@ button {
 
 /* Bubbles: user on the right in the accent, assistant on the left on a card. */
 .msg {
-  max-width: min(46rem, 78%);
+  max-width: 85%;
   display: flex;
   flex-direction: column;
 }
@@ -542,7 +683,7 @@ button {
 /* ------------------------------------------------------------ composer --- */
 
 .composer {
-  padding: 0.75rem clamp(1rem, 6vw, 5rem) 1.1rem;
+  padding: 0.6rem 0.85rem 0.7rem;
   background: var(--bg);
   border-top: 1px solid var(--border);
 }
@@ -844,7 +985,7 @@ button {
   max-width: 48rem;
   padding: 2rem clamp(1rem, 5vw, 3rem) 3rem;
   overflow-y: auto;
-  height: 100vh;
+  height: 100%;
   box-sizing: border-box;
 }
 
