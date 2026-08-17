@@ -66,8 +66,9 @@ export function McpSettingsPage() {
         <div>
           <h1>MCP-Server</h1>
           <p className="muted small">
-            Werkzeuge, die dem Modell zur Verfügung stehen. Noch nicht mit dem Chat
-            verbunden — das kommt in Phase 3.
+            Werkzeugquellen für lokale Agenten. Ein Server steht einer
+            Unterhaltung zur Verfügung, sobald er unter „Lokale Agenten“ einem
+            Agenten zugeordnet ist.
           </p>
         </div>
       </header>
