@@ -39,6 +39,7 @@ public class A2aAgentEntity {
     @Column(name = "base_url", nullable = false)
     private String baseUrl;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(name = "auth_type", nullable = false)
     private A2aAuthType authType = A2aAuthType.NONE;

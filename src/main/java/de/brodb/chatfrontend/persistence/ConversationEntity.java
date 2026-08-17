@@ -5,6 +5,9 @@ import java.util.UUID;
 
 import de.brodb.chatfrontend.engine.ChatMode;
 import de.brodb.chatfrontend.session.UserType;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -26,6 +29,12 @@ public class ConversationEntity {
 
     private String title;
 
+    // Bound as VARCHAR explicitly. Hibernate 7 otherwise uses the JDBC ENUM
+    // type, which does not match this text column: H2 2.4 then cannot evaluate
+    // the column's CHECK constraint at all and rejects the insert with 23514
+    // CHECK_CONSTRAINT_INVALID — not a violated value, an unevaluatable
+    // expression.
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ChatMode mode = ChatMode.DIRECT;
@@ -47,6 +56,7 @@ public class ConversationEntity {
      * produced under this identity. Null means the conversation started
      * anonymously, which is a state rather than a missing value.
      */
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(name = "user_type")
     private UserType userType;

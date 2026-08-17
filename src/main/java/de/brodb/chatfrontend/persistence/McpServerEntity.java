@@ -3,6 +3,9 @@ package de.brodb.chatfrontend.persistence;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -29,6 +32,12 @@ public class McpServerEntity {
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
+    // Bound as VARCHAR explicitly. Hibernate 7 otherwise uses the JDBC ENUM
+    // type, which does not match this text column: H2 2.4 then cannot evaluate
+    // the column's CHECK constraint at all and rejects the insert with 23514
+    // CHECK_CONSTRAINT_INVALID — not a violated value, an unevaluatable
+    // expression.
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private McpTransport transport = McpTransport.STREAMABLE_HTTP;

@@ -34,6 +34,7 @@ public class MessageEntity {
     @Column(nullable = false)
     private int seq;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MessageRole role;
