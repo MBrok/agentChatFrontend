@@ -784,6 +784,20 @@ main {
   margin: 0 0 0.6rem;
 }
 
+/* A formula has no line breaks to fall back on, so it scrolls rather than
+   forcing the bubble wider than the phone frame. */
+.tex-display {
+  overflow-x: auto;
+  margin: 0 0 0.6rem;
+  padding: 0.2rem 0;
+}
+
+/* Shown while KaTeX loads, and when the TeX cannot be parsed. */
+.tex-source {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+}
+
 .md table {
   border-collapse: collapse;
   font-size: 0.85rem;

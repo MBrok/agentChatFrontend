@@ -156,6 +156,26 @@ skipped. It matters most on the default profile, where every restart empties the
 in a form that actually works — see its comments before writing anything against
 a2a-java.
 
+## Rendering model output
+
+Assistant messages are Markdown (GFM: tables, strikethrough, task lists) with
+`$…$` and `$$…$$` maths. User messages stay literal — what someone typed is
+characters, not formatting.
+
+Two constraints shape `frontend/src/features/chat/`:
+
+- **Raw HTML is never rendered.** No `rehype-raw`, and KaTeX runs with its default
+  `trust: false`, which is what disables `\href`, `\url` and `\includegraphics`.
+  Model output must not be able to put markup or a URL of its choosing into the
+  app's own origin — the same reason artifacts are served as attachments.
+- **`$` is ambiguous.** remark-math reads "das kostet $5 bis $10" as a formula, so
+  `looksLikeTex` in `TexMath.tsx` requires a command or an operator before anything
+  is treated as maths. Prices survive; `$\rightarrow$` and `$x^2$` render.
+
+KaTeX is loaded on first use, not up front: it is a 259 kB chunk plus fonts, and
+most conversations contain no maths. Until it arrives, and if the TeX does not
+parse, the source is shown as the model wrote it.
+
 ## Layout
 
 ```
