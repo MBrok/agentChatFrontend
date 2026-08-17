@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client'
 import { openTurnStream, type ChatEvent } from '../../api/events'
 import type { ToolCall } from './ToolCallCard'
 import { useModelKey } from '../auth/ModelKeyContext'
+import { useSession } from '../auth/SessionContext'
 
 export type TurnStatus = 'idle' | 'streaming' | 'error'
 
@@ -24,6 +25,7 @@ export interface Usage {
 export function useTurnStream(conversationId: string | undefined) {
   const queryClient = useQueryClient()
   const { key: modelKey, clearKey } = useModelKey()
+  const { session } = useSession()
 
   const [streamingText, setStreamingText] = useState('')
   const [status, setStatus] = useState<TurnStatus>('idle')
@@ -134,7 +136,8 @@ export function useTurnStream(conversationId: string | undefined) {
       setStatus('streaming')
 
       try {
-        const accepted = await startTurn(targetConversationId, text, modelKey)
+        const accepted = await startTurn(targetConversationId, text, modelKey,
+          session?.sessionId)
         turnIdRef.current = accepted.turnId
 
         // The user message is written before the turn id comes back, so it can
@@ -174,7 +177,7 @@ export function useTurnStream(conversationId: string | undefined) {
         }
       }
     },
-    [clearKey, handleEvent, modelKey, queryClient, reset],
+    [clearKey, handleEvent, modelKey, queryClient, reset, session],
   )
 
   const cancel = useCallback(async () => {

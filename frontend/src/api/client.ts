@@ -16,9 +16,13 @@ export class ApiError extends Error {
  * production the SPA is served by the same Boot app, so it is same-origin either
  * way.
  */
-export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function apiGet<T>(
+  path: string,
+  signal?: AbortSignal,
+  extraHeaders?: Record<string, string>,
+): Promise<T> {
   const response = await fetch(`/api${path}`, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...extraHeaders },
     signal,
   })
   if (!response.ok) {

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, useNavigate, useParams } from 'react-router-dom'
 import { createConversation, deleteConversation, listConversations } from '../../api/chat'
 import { listModelProfiles } from '../../api/profiles'
+import { SessionPanel } from '../auth/SessionPanel'
 
 export function ConversationSidebar({
   collapsed,
@@ -104,6 +105,8 @@ export function ConversationSidebar({
           ))}
         </ul>
       </nav>
+
+      <SessionPanel collapsed={collapsed} />
 
       <footer className="sidebar-footer">
         <NavLink to="/settings/models" className="settings-link" title="Lokale Agenten">

@@ -286,6 +286,123 @@ button {
   font-weight: 600;
 }
 
+.session-panel {
+  border-top: 1px solid var(--border);
+  padding: 0.55rem 0.6rem 0.2rem;
+  font-size: 0.8rem;
+}
+
+.session-who {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.session-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex: 0 0 auto;
+}
+
+.session-dot.on {
+  background: var(--ok);
+}
+
+.session-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+  padding-left: 0.9rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.linklike {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--brand);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.session-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  border-top: 1px solid var(--border);
+  padding: 0.6rem 0.6rem 0.2rem;
+}
+
+.session-form input,
+.session-form select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.session-form input:focus,
+.session-form select:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.session-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.session-form-actions button[type='submit'] {
+  border: none;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.3rem 0.9rem;
+  cursor: pointer;
+}
+
+.session-form-actions button[type='submit']:disabled {
+  opacity: 0.4;
+}
+
+/* Pinned identity of a conversation, and when it no longer matches. */
+.pin-note {
+  align-self: center;
+  max-width: 40rem;
+  margin-bottom: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.pin-note.mismatch {
+  background: var(--brand-soft);
+  color: var(--danger);
+}
+
 /* ---------------------------------------------------------------- chat --- */
 
 .chat {

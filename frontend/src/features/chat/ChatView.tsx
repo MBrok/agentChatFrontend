@@ -4,6 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { getConversation, listMessages } from '../../api/chat'
 import { ApiError } from '../../api/client'
 import { useModelKey } from '../auth/ModelKeyContext'
+import { useSession } from '../auth/SessionContext'
+import { USER_TYPE_LABEL } from '../../api/session'
 import { ModelKeyPrompt } from '../auth/ModelKeyPrompt'
 import { ModelProfilePicker } from './ModelProfilePicker'
 import { ToolCallCard } from './ToolCallCard'
@@ -19,7 +21,7 @@ export function ChatView() {
   // exists, so a stale URL looks like an empty chat until the send fails with a
   // 404. Asking for the conversation itself is what actually detects it —
   // routine in the memory profile, where a restart empties the database.
-  const { error: conversationError } = useQuery({
+  const { data: conversation, error: conversationError } = useQuery({
     queryKey: ['conversation', conversationId],
     queryFn: ({ signal }) => getConversation(conversationId!, signal),
     enabled: Boolean(conversationId),
@@ -39,6 +41,7 @@ export function ChatView() {
   })
 
   const { key: modelKey } = useModelKey()
+  const { session } = useSession()
   const { streamingText, status, error, usage, toolCalls, pendingUserText, send, cancel } =
     useTurnStream(conversationId)
 
@@ -67,6 +70,21 @@ export function ChatView() {
   return (
     <section className="chat">
       <div className="messages">
+        {conversation?.userType && (
+          <div
+            className={
+              session && session.userType !== conversation.userType
+                ? 'pin-note mismatch'
+                : 'pin-note'
+            }
+          >
+            {session && session.userType !== conversation.userType
+              ? `Diese Unterhaltung gehört zu ${USER_TYPE_LABEL[conversation.userType]}, ` +
+                `angemeldet bist du als ${USER_TYPE_LABEL[session.userType]} — ` +
+                'es wird kein Token an Werkzeuge gesendet.'
+              : `${USER_TYPE_LABEL[conversation.userType]}`}
+          </div>
+        )}
         {messages?.map((message) => (
           <article key={message.id} className={`msg ${message.role.toLowerCase()}`}>
             <div className="msg-role">{message.role === 'USER' ? 'Du' : 'Assistent'}</div>

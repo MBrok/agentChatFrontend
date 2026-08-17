@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ConversationSidebar } from './features/history/ConversationSidebar'
 import { ChatView } from './features/chat/ChatView'
 import { ModelKeyProvider } from './features/auth/ModelKeyContext'
+import { SessionProvider } from './features/auth/SessionContext'
 import { McpSettingsPage } from './features/settings/McpSettingsPage'
 import { ModelProfilePage } from './features/settings/ModelProfilePage'
 import { ModelBaseSettingsPage } from './features/settings/ModelBaseSettingsPage'
@@ -27,6 +28,7 @@ function App() {
 
   return (
     <ModelKeyProvider>
+      <SessionProvider>
       <BrowserRouter>
         <div className={collapsed ? 'layout collapsed' : 'layout'}>
           <ConversationSidebar collapsed={collapsed} onToggle={toggle} />
@@ -42,6 +44,7 @@ function App() {
           </main>
         </div>
       </BrowserRouter>
+      </SessionProvider>
     </ModelKeyProvider>
   )
 }

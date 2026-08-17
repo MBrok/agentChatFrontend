@@ -8,6 +8,7 @@ export interface ConversationSummary {
   mode: ChatMode
   modelProfileId: string | null
   a2aAgentId: string | null
+  userType: 'ENDKUNDE' | 'MITARBEITER' | null
   updatedAt: string
 }
 
@@ -60,9 +61,16 @@ export const listMessages = (id: string, signal?: AbortSignal) =>
  * to an already-running turn and carries no credential — which is just as well,
  * since EventSource cannot set headers.
  */
-export const startTurn = (conversationId: string, text: string, modelKey: string) =>
+export const startTurn = (
+  conversationId: string,
+  text: string,
+  modelKey: string,
+  sessionId?: string | null,
+) =>
   apiSend<TurnAccepted>('POST', `/conversations/${conversationId}/turns`, { text }, {
     'X-LiteLLM-Key': modelKey,
+    // Absent when anonymous — which is exactly how the server reads it.
+    ...(sessionId ? { 'X-Session-Id': sessionId } : {}),
   })
 
 export const cancelTurn = (turnId: string) =>
